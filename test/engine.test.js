@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { Engine } from '../src/engine.js';
+import { Engine, looksLikeError } from '../src/engine.js';
 import { normalizeConfig, loadConfig } from '../src/config.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -132,4 +132,14 @@ test('invalid rules give readable errors', () => {
   assert.throws(() => normalizeConfig({ rules: [{ on: 'gift' }] }), /at least one entry/);
   assert.throws(() => normalizeConfig({ rules: [{ on: 'comment', match: '(', matchMode: 'regex', commands: ['x'] }] }), /invalid regex/);
   assert.equal(normalizeConfig({ tiktok: { username: 'https://www.tiktok.com/@someone/live' } }).tiktok.username, 'someone');
+});
+
+test('recognises Minecraft error replies (taken from a real 26.4.1 server)', () => {
+  assert.ok(looksLikeError('No player was found'));
+  assert.ok(looksLikeError('No entity was found'));
+  assert.ok(looksLikeError('Only players may be affected by this command, but the provided selector includes entitiesgive @e[type=x] diamond<--[HERE]'));
+  assert.ok(looksLikeError('Unknown or incomplete command, see below for error'));
+  assert.ok(!looksLikeError('Summoned new Zombie'));
+  assert.ok(!looksLikeError('Set the weather to rain and thunder'));
+  assert.ok(!looksLikeError(''));
 });

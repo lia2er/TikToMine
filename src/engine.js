@@ -227,8 +227,10 @@ export class Engine extends EventEmitter {
         const started = Date.now();
         try {
           const reply = await this.rcon.command(item.cmd);
-          this.stats.commandsSent++;
-          this.emit('command', { time: Date.now(), cmd: item.cmd, source: item.source, reply, ok: true });
+          // RCON has no error flag, so recognise Minecraft's error replies by their text.
+          const ok = !looksLikeError(reply);
+          if (ok) this.stats.commandsSent++; else this.stats.commandsFailed++;
+          this.emit('command', { time: Date.now(), cmd: item.cmd, source: item.source, reply, ok });
         } catch (err) {
           if (!this.rcon.connected) {
             this.queue.unshift(item); // retry once the server is back
@@ -247,10 +249,16 @@ export class Engine extends EventEmitter {
   }
 }
 
+const ERROR_REPLY = /<--\[HERE\]|^Unknown or incomplete command|^Unknown (command|item|entity|effect|block)|^No (player|entity|targets?) (was |were )?found|^Only players may|^Incorrect argument|^Expected |^Invalid |^Can't /i;
+
+export function looksLikeError(reply) {
+  return ERROR_REPLY.test(String(reply || '').replace(/§./g, '').trim());
+}
+
 export function describe(e) {
   const who = e.user?.nickname || e.user?.uniqueId || 'viewer';
   switch (e.type) {
-    case 'gift': return `${who} sent ${e.gift.count}× ${e.gift.name} (${e.gift.diamonds} coins each)`;
+    case 'gift': return `${who} sent ${e.gift.count}× ${e.gift.name} (${e.gift.diamonds} coin${e.gift.diamonds === 1 ? "" : "s"} each)`;
     case 'comment': return `${who}: ${e.comment}`;
     case 'like': return `${who} liked ×${e.likes}`;
     case 'follow': return `${who} followed`;
