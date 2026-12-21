@@ -1,0 +1,205 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  tiktok-mc-bridge config
+#  Saving this file reloads it automatically while the bridge is running.
+# ─────────────────────────────────────────────────────────────────────────────
+
+tiktok:
+  # Your TikTok @handle (without @). You must be LIVE for the bridge to connect;
+  # until then it keeps retrying.
+  username: "your_tiktok_name"
+  # Optional. Leave empty to use the free, rate-limited sign server.
+  # A key from eulerstream.com raises the limits if connecting starts failing.
+  apiKey: ""
+  # How often to retry when you are not live or the connection drops.
+  reconnectSeconds: 30
+  # Gift streaks (holding the Rose button etc.):
+  #   live = run commands as each gift in the streak arrives (feels instant)
+  #   end  = run once when the streak finishes, with the full count
+  streakMode: live
+
+# Minecraft RCON. In server.properties set:
+#   enable-rcon=true
+#   rcon.port=25575
+#   rcon.password=<a long random password>
+# then restart the server.
+rcon:
+  host: 127.0.0.1
+  port: 25575
+  password: "change-me"
+
+# Your Minecraft name. Available in commands as {player}.
+player: "YourMinecraftName"
+
+queue:
+  commandsPerSecond: 20   # how fast commands are sent to the server
+  maxQueue: 1000          # oldest waiting commands are dropped past this
+  maxRepeat: 100          # cap for one trigger (e.g. 500 roses = 100 zombies, not 500)
+
+dashboard:
+  enabled: true
+  host: 127.0.0.1         # keep 127.0.0.1 unless you know you need otherwise
+  port: 8787              # open http://127.0.0.1:8787 in your browser
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  RULES
+#
+#  Every rule has:
+#    on:        gift | comment | like | follow | share | join | subscribe | connected
+#    commands:  Minecraft commands (no leading slash). Entries can be:
+#                 - "a command"
+#                 - wait: 2                  (pause 2 seconds before the next one)
+#                 - ["cmd 1", "cmd 2"]       (a group, useful with randomOne)
+#
+#  Optional for every rule:
+#    name, enabled (true/false), repeat (run N times), randomOne (pick one entry
+#    at random), cooldown (seconds, whole rule), userCooldown (seconds, per viewer),
+#    oncePerUser (default true for follow/join), stop (don't check later rules)
+#
+#  gift:     gift: Rose  or  gift: [Rose, TikTok]  or a gift id; leave out for any gift
+#            minDiamonds / maxDiamonds: coin value of ONE gift
+#            perGift: true (default) runs once per gift: 5 roses = 5 runs
+#  comment:  match: "!tnt"  (or a list)
+#            matchMode: command (default: first word), exact, contains, regex, any
+#  like:     every: 100   run once per 100 likes (all viewers together)
+#            perUser: true  count likes per viewer instead
+#
+#  Placeholders (viewer text is cleaned so it can't break out of quotes):
+#    {player} {user} {nickname} {safeUser} {userId}
+#    {giftName} {giftId} {count} {diamonds} {totalDiamonds}
+#    {comment} {args} {arg1} {arg2} {arg3}       (args = text after the !command)
+#    {likes} {totalLikes} {subMonth} {i} {times}
+#    {random:1-10}  {randomOf:zombie|skeleton|spider}
+#
+#  Command syntax below is for current Java Edition. If you run an older
+#  server, adjust NBT/components for your version (e.g. CustomName before 1.21.5
+#  needed JSON text: CustomName:'{"text":"name"}').
+# ─────────────────────────────────────────────────────────────────────────────
+
+rules:
+  # Shown for every gift. No "stop", so the gift-specific rules below still run.
+  - name: Thank gifters
+    on: gift
+    perGift: false
+    commands:
+      - 'tellraw @a [{"text":"🎁 ","color":"gold"},{"text":"{nickname}","color":"aqua"},{"text":" sent {count}× {giftName}","color":"yellow"}]'
+
+  - name: Rose → zombie
+    on: gift
+    gift: Rose
+    commands:
+      - 'execute at {player} run summon minecraft:zombie ~{random:-4-4} ~ ~{random:-4-4} {CustomName:"{nickname}",CustomNameVisible:1b}'
+
+  - name: TikTok → diamond
+    on: gift
+    gift: TikTok
+    commands:
+      - "give {player} minecraft:diamond 1"
+
+  - name: Finger Heart → heal
+    on: gift
+    gift: Finger Heart
+    commands:
+      - "effect give {player} minecraft:instant_health 1 1"
+      - "execute at {player} run particle minecraft:heart ~ ~2 ~ 0.6 0.4 0.6 0 12"
+
+  - name: Doughnut → mystery mob
+    on: gift
+    gift: Doughnut
+    randomOne: true
+    commands:
+      - 'execute at {player} run summon minecraft:creeper ~3 ~ ~ {CustomName:"{nickname}"}'
+      - 'execute at {player} run summon minecraft:skeleton ~3 ~ ~ {CustomName:"{nickname}"}'
+      - 'execute at {player} run summon minecraft:pig ~3 ~ ~ {CustomName:"{nickname}"}'
+      - "give {player} minecraft:golden_apple 2"
+
+  - name: Big gift (100+ coins) → storm
+    on: gift
+    minDiamonds: 100
+    perGift: false
+    cooldown: 10
+    commands:
+      - 'title {player} title {"text":"⚡ {nickname} ⚡","color":"light_purple"}'
+      - "weather thunder 120"
+      - wait: 2
+      - "execute at {player} run summon minecraft:lightning_bolt ~5 ~ ~5"
+      - "execute at {player} run summon minecraft:lightning_bolt ~-5 ~ ~-5"
+
+  - name: Galaxy+ (1000+ coins) → ravager
+    on: gift
+    minDiamonds: 1000
+    commands:
+      - 'execute at {player} run summon minecraft:ravager ~6 ~ ~ {CustomName:"{nickname}",CustomNameVisible:1b}'
+
+  # Chat commands
+  - name: "!tnt"
+    on: comment
+    match: "!tnt"
+    userCooldown: 30
+    commands:
+      - 'execute at {player} run summon minecraft:tnt ~ ~4 ~ {fuse:60}'
+      - 'tellraw @a {"text":"💣 {nickname} dropped TNT!","color":"red"}'
+
+  - name: "!say"
+    on: comment
+    match: ["!say", "!msg"]
+    userCooldown: 10
+    commands:
+      - 'tellraw @a [{"text":"[TikTok] {nickname}: ","color":"aqua"},{"text":"{args}","color":"white"}]'
+
+  - name: "!day"
+    on: comment
+    match: "!day"
+    cooldown: 60
+    commands: ["time set day"]
+
+  - name: "!night"
+    on: comment
+    match: "!night"
+    cooldown: 60
+    commands: ["time set midnight"]
+
+  # Likes
+  - name: Every 100 likes → chicken
+    on: like
+    every: 100
+    commands:
+      - 'execute at {player} run summon minecraft:chicken ~ ~1 ~'
+
+  - name: Every 1000 likes → speed
+    on: like
+    every: 1000
+    commands:
+      - "effect give {player} minecraft:speed 30 1"
+      - 'title {player} actionbar {"text":"❤ {totalLikes} likes!","color":"red"}'
+
+  # Social
+  - name: Follow → hearts
+    on: follow
+    commands:
+      - 'tellraw @a {"text":"➕ {nickname} followed!","color":"green"}'
+      - "execute at {player} run particle minecraft:heart ~ ~2 ~ 1 0.5 1 0 20"
+      - "execute at {player} run playsound minecraft:entity.player.levelup master {player}"
+
+  - name: Share → bread
+    on: share
+    userCooldown: 60
+    commands:
+      - "give {player} minecraft:bread 3"
+      - 'tellraw @a {"text":"↗ {nickname} shared the stream","color":"green"}'
+
+  - name: Subscriber → totem
+    on: subscribe
+    commands:
+      - "give {player} minecraft:totem_of_undying 1"
+      - 'title {player} title {"text":"⭐ {nickname} subscribed!","color":"gold"}'
+
+  - name: Viewer joined
+    on: join
+    enabled: false   # joins are very frequent; turn on if you want them
+    commands:
+      - 'title {player} actionbar {"text":"👋 {nickname} joined","color":"gray"}'
+
+  - name: Bridge connected
+    on: connected
+    commands:
+      - 'tellraw @a {"text":"✔ TikTok LIVE connected","color":"green"}'

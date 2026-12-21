@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TikTok → Minecraft bridge</title>
+<style>
+  :root {
+    --bg: #101216; --panel: #181b21; --panel2: #1f232b; --line: #2b303a;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #4fd1a5; --warn: #f0b44c; --err: #f06a6a; --info: #6fb3ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; background: var(--panel2); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--accent); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
+  header .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 58px); }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } }
+  .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  section h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .stat { background: var(--panel2); border-radius: 8px; padding: 8px; }
+  .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 12px; }
+  label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
+  input, select { width: 100%; padding: 7px 9px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  button { padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--muted); }
+  button.primary { background: var(--accent); color: #0b1410; border-color: var(--accent); font-weight: 600; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .rules { display: flex; flex-direction: column; gap: 6px; }
+  .rule { display: flex; align-items: center; gap: 10px; background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
+  .rule .meta { flex: 1; min-width: 0; }
+  .rule .name { font-weight: 600; }
+  .rule .sum { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a3140; color: var(--info); text-transform: uppercase; }
+  .rule.off { opacity: .5; }
+  .logwrap { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+  #log { flex: 1; overflow: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; background: #0c0e11; border-radius: 8px; padding: 10px; min-height: 300px; }
+  #log div { white-space: pre-wrap; word-break: break-word; }
+  #log .t { color: #555d6b; margin-right: 8px; }
+  .k-tiktok { color: #c7a6ff; } .k-ok { color: var(--accent); } .k-fail { color: var(--err); }
+  .k-info { color: var(--info); } .k-warn { color: var(--warn); } .k-error { color: var(--err); }
+  .reply { color: var(--muted); }
+  .filters { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
+  .filters label { display: inline-flex; gap: 4px; margin: 0; align-items: center; }
+  .filters input { width: auto; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>TikTok → Minecraft</h1>
+  <span class="pill"><span class="dot" id="ttDot"></span><span id="ttText">TikTok…</span></span>
+  <span class="pill"><span class="dot" id="mcDot"></span><span id="mcText">Minecraft…</span></span>
+  <span class="pill">Queue <b id="queue">0</b></span>
+  <span class="spacer"></span>
+  <button id="pauseBtn">Pause</button>
+  <button id="clearBtn" title="Throw away commands that are waiting to be sent">Clear queue</button>
+  <button id="reloadBtn" title="config.yml also reloads automatically when you save it">Reload config</button>
+</header>
+<main>
+  <div class="col">
+    <section>
+      <h2>This stream</h2>
+      <div class="stats">
+        <div class="stat"><b id="sGifts">0</b><span>gifts</span></div>
+        <div class="stat"><b id="sDiamonds">0</b><span>coins</span></div>
+        <div class="stat"><b id="sLikes">0</b><span>likes</span></div>
+        <div class="stat"><b id="sComments">0</b><span>comments</span></div>
+        <div class="stat"><b id="sFollows">0</b><span>follows</span></div>
+        <div class="stat"><b id="sShares">0</b><span>shares</span></div>
+        <div class="stat"><b id="sViewers">0</b><span>viewers</span></div>
+        <div class="stat"><b id="sSent">0</b><span>commands</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Simulate a TikTok event</h2>
+      <div class="row">
+        <div>
+          <label for="simType">Event</label>
+          <select id="simType">
+            <option value="gift">Gift</option><option value="comment">Comment</option><option value="like">Likes</option>
+            <option value="follow">Follow</option><option value="share">Share</option><option value="join">Join</option>
+            <option value="subscribe">Subscribe</option>
+          </select>
+        </div>
+        <div>
+          <label for="simUser">Viewer</label>
+          <input id="simUser" value="test_viewer">
+        </div>
+      </div>
+      <div id="fGift">
+        <div class="row">
+          <div><label for="simGift">Gift name</label><input id="simGift" list="giftList" value="Rose"></div>
+          <div style="flex:.45"><label for="simCount">Count</label><input id="simCount" type="number" min="1" value="1"></div>
+          <div style="flex:.55"><label for="simDiamonds">Coins each</label><input id="simDiamonds" type="number" min="0" placeholder="auto"></div>
+        </div>
+        <datalist id="giftList"></datalist>
+      </div>
+      <div id="fComment" class="hidden"><label for="simComment">Comment</label><input id="simComment" value="!tnt"></div>
+      <div id="fLike" class="hidden"><label for="simLikes">Likes</label><input id="simLikes" type="number" min="1" value="15"></div>
+      <div class="buttons"><button class="primary" id="simBtn">Send test event</button></div>
+      <div class="hint" id="simResult"></div>
+    </section>
+
+    <section>
+      <h2>Run a Minecraft command</h2>
+      <div class="row"><input id="cmd" placeholder="say hello from the bridge"><button id="cmdBtn" style="flex:0">Run</button></div>
+    </section>
+
+    <section>
+      <h2>Rules</h2>
+      <div class="rules" id="rules"></div>
+      <div class="hint">Edit rules in <code id="cfgPath">config.yml</code>. Changes load as soon as you save the file. <a href="#" id="resetLink" style="color:var(--muted)">Reset cooldowns & counters</a></div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="logwrap">
+      <h2>Live log</h2>
+      <div class="filters">
+        <label><input type="checkbox" data-k="tiktok" checked> TikTok events</label>
+        <label><input type="checkbox" data-k="command" checked> Commands</label>
+        <label><input type="checkbox" data-k="log" checked> Bridge messages</label>
+        <label><input type="checkbox" id="showLikes"> likes & joins</label>
+        <span class="spacer" style="flex:1"></span>
+        <button id="clearLog">Clear</button>
+      </div>
+      <div id="log"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const post = (url, body = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
+const fmt = (n) => Number(n || 0).toLocaleString();
+let paused = false;
+
+function renderState(s) {
+  const tt = s.tiktok;
+  $('ttDot').className = 'dot ' + (tt.state === 'connected' ? 'ok' : tt.state === 'connecting' || tt.state === 'offline mode' ? 'warn' : 'err');
+  $('ttText').textContent = tt.state === 'connected' ? `TikTok: @${tt.username}` : tt.state === 'offline mode' ? 'TikTok: offline mode' : `TikTok: ${tt.state}`;
+  $('ttText').parentElement.title = tt.error || '';
+  $('mcDot').className = 'dot ' + (s.rcon.connected ? 'ok' : 'err');
+  $('mcText').textContent = s.rcon.connected ? `Minecraft: ${s.rcon.host}:${s.rcon.port}` : 'Minecraft: not connected';
+  $('mcText').parentElement.title = s.rcon.error || '';
+  $('queue').textContent = s.queue;
+  paused = s.paused;
+  $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+  const st = s.stats;
+  $('sGifts').textContent = fmt(st.gifts); $('sDiamonds').textContent = fmt(st.diamonds);
+  $('sLikes').textContent = fmt(st.likes); $('sComments').textContent = fmt(st.comments);
+  $('sFollows').textContent = fmt(st.follows); $('sShares').textContent = fmt(st.shares);
+  $('sViewers').textContent = fmt(tt.viewers); $('sSent').textContent = fmt(st.commandsSent);
+  $('cfgPath').textContent = s.configFile;
+  if (s.rules) renderRules(s.rules);
+  if (s.gifts && !$('giftList').children.length) {
+    for (const g of s.gifts) { const o = document.createElement('option'); o.value = g.name; o.label = `${g.diamonds} coins`; $('giftList').append(o); }
+  }
+}
+
+let rulesKey = '';
+function renderRules(rules) {
+  const key = JSON.stringify(rules);
+  if (key === rulesKey) return;
+  rulesKey = key;
+  const box = $('rules');
+  box.innerHTML = '';
+  if (!rules.length) box.innerHTML = '<div class="hint">No rules yet.</div>';
+  for (const r of rules) {
+    const el = document.createElement('div');
+    el.className = 'rule' + (r.enabled ? '' : ' off');
+    el.innerHTML = `<span class="tag"></span><div class="meta"><div class="name"></div><div class="sum"></div></div><button>Test</button>`;
+    el.querySelector('.tag').textContent = r.on;
+    el.querySelector('.name').textContent = r.name;
+    el.querySelector('.sum').textContent = r.summary;
+    el.querySelector('.sum').title = r.summary;
+    el.querySelector('button').onclick = () => post('/api/test-rule', { index: r.index });
+    box.append(el);
+  }
+}
+
+async function refresh() {
+  try { renderState(await fetch('/api/state').then((r) => r.json())); } catch { /* bridge stopped */ }
+}
+
+// Live log
+const log = $('log');
+const show = { tiktok: true, command: true, log: true };
+function addLine(kind, cls, text, extra, time, noisy) {
+  const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
+  const d = document.createElement('div');
+  d.dataset.kind = kind;
+  if (noisy) d.dataset.noisy = '1';
+  if (!show[kind] || (noisy && !$('showLikes').checked)) d.classList.add('hidden');
+  const t = document.createElement('span'); t.className = 't'; t.textContent = new Date(time || Date.now()).toLocaleTimeString();
+  const m = document.createElement('span'); m.className = cls; m.textContent = text;
+  d.append(t, m);
+  if (extra) { const r = document.createElement('span'); r.className = 'reply'; r.textContent = '  → ' + extra; d.append(r); }
+  log.append(d);
+  while (log.children.length > 1500) log.firstChild.remove();
+  if (atBottom) log.scrollTop = log.scrollHeight;
+}
+function applyFilters() {
+  for (const d of log.children) {
+    d.classList.toggle('hidden', !show[d.dataset.kind] || (d.dataset.noisy && !$('showLikes').checked));
+  }
+}
+document.querySelectorAll('.filters input[data-k]').forEach((cb) => cb.onchange = () => { show[cb.dataset.k] = cb.checked; applyFilters(); });
+$('showLikes').onchange = applyFilters;
+$('clearLog').onclick = () => { log.innerHTML = ''; };
+
+const es = new EventSource('/api/events');
+es.addEventListener('tiktok', (ev) => {
+  const e = JSON.parse(ev.data);
+  addLine('tiktok', 'k-tiktok', (e.simulated ? '[test] ' : '') + e.text, '', e.time, e.type === 'like' || e.type === 'join');
+});
+es.addEventListener('command', (ev) => {
+  const c = JSON.parse(ev.data);
+  addLine('command', c.ok ? 'k-ok' : 'k-fail', '/' + c.cmd, (c.reply || '').replace(/§./g, ''), c.time);
+});
+es.addEventListener('log', (ev) => { const l = JSON.parse(ev.data); addLine('log', 'k-' + l.level, l.msg, '', l.time); });
+es.addEventListener('status', (ev) => renderState(JSON.parse(ev.data)));
+
+// Simulator
+const fields = { gift: 'fGift', comment: 'fComment', like: 'fLike' };
+$('simType').onchange = () => { for (const [t, id] of Object.entries(fields)) $(id).classList.toggle('hidden', $('simType').value !== t); };
+$('simBtn').onclick = async () => {
+  const r = await post('/api/simulate', {
+    type: $('simType').value, user: $('simUser').value, gift: $('simGift').value, count: $('simCount').value,
+    diamonds: $('simDiamonds').value, comment: $('simComment').value, likes: $('simLikes').value,
+  });
+  $('simResult').textContent = r.error ? r.error : r.fired.length ? `Triggered: ${r.fired.join(', ')}` : 'No rule matched this event.';
+  refresh();
+};
+
+const runCmd = async () => { const v = $('cmd').value.trim(); if (!v) return; await post('/api/command', { cmd: v }); $('cmd').value = ''; };
+$('cmdBtn').onclick = runCmd;
+$('cmd').onkeydown = (e) => { if (e.key === 'Enter') runCmd(); };
+$('pauseBtn').onclick = async () => { await post('/api/pause', { paused: !paused }); refresh(); };
+$('clearBtn').onclick = async () => { await post('/api/clear'); refresh(); };
+$('reloadBtn').onclick = async () => { const r = await post('/api/reload'); if (!r.ok) alert(r.error); refresh(); };
+$('resetLink').onclick = async (e) => { e.preventDefault(); await post('/api/reset'); };
+
+refresh();
+setInterval(refresh, 2000);
+</script>
+</body>
+</html>

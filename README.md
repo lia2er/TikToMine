@@ -1,1 +1,238 @@
 # TikToMine
+
+Turn TikTok LIVE **gifts, comments, likes, follows, shares, subscriptions and joins** into
+Minecraft commands. It's a free, open alternative to TikFinity + ServerTap.
+
+```
+TikTok LIVE ──► tiktok-mc-bridge ──RCON──► your Minecraft server
+                (rules in config.yml)
+```
+
+**Why it works on the newest Minecraft versions:** it doesn't need a server plugin.
+It talks to the server over **RCON**, which is built into every Java Edition server
+(vanilla, Paper, Spigot, Purpur, Folia, Fabric, Forge, NeoForge), so there is nothing
+to update when Minecraft updates. Any command you can type in the server console works.
+
+## Features
+
+- Gift rules by gift name or id, by coin value (`minDiamonds` / `maxDiamonds`), or for any gift
+- Correct gift streak handling: 5 roses run the command 5 times (live, or once at the end of the streak)
+- Chat commands like `!tnt`, `!say hello`, with `{args}`, plus `exact`, `contains`, `regex` matching
+- "Every 100 likes" counters (whole chat or per viewer)
+- Follow / share / subscribe / join, with "once per viewer" de-duplication
+- Global and per-viewer cooldowns, `repeat`, `randomOne` (mystery box), `wait: 2` delays
+- Placeholders: `{nickname}`, `{giftName}`, `{count}`, `{random:1-10}`, `{randomOf:a|b|c}` …
+- Viewer names and comments are cleaned so they **can't break out of quotes** or inject commands
+- Rate-limited queue (no server lag spikes from a gift flood), a cap per trigger, pause and clear buttons
+- Commands wait in the queue if the server restarts, then go through
+- Auto-reconnect to TikTok: start it before you go live and it connects when you do
+- Local **web dashboard** with live log, stats, a **simulator** to test rules without going live,
+  "Test" button per rule, and a command console
+- Config reloads automatically when you save `config.yml`
+
+## Setup
+
+### 1. Turn on RCON on your Minecraft server
+
+In `server.properties`:
+
+```properties
+enable-rcon=true
+rcon.port=25575
+rcon.password=pick-a-long-random-password
+```
+
+Restart the server. **Don't open port 25575 to the internet**; if the bridge runs on the same PC
+or network as the server, you don't need to.
+
+*Hosted server?* If your host lets you turn on RCON, use its address, RCON port and password.
+If it doesn't offer RCON, this tool can't reach that server.
+
+*Singleplayer?* RCON is a server feature, so run a local server on your PC and join it
+(`localhost`). That's the usual setup for TikTok streams anyway.
+
+### 2. Install Node.js
+
+Install the **LTS** version from <https://nodejs.org> (version 20 or newer).
+
+### 3. Get the bridge and run it
+
+Download/copy this folder, then:
+
+- **Windows:** double-click `start.bat`
+- **macOS / Linux:** run `./start.sh`
+- or from a terminal: `npm install`, then `npm start`
+
+The first run creates `config.yml` and exits. Open it and set:
+
+```yaml
+tiktok:
+  username: "your_tiktok_name"   # without @
+rcon:
+  host: 127.0.0.1
+  port: 25575
+  password: "the password from server.properties"
+player: "YourMinecraftName"
+```
+
+Run it again. Open the dashboard at **<http://127.0.0.1:8787>**.
+
+### 4. Test before going live
+
+```bash
+npm run simulate
+```
+
+This starts without connecting to TikTok. Use **Simulate a TikTok event** or a rule's **Test**
+button in the dashboard and watch the commands run in-game.
+
+When you go live, start it normally (`start.bat` / `npm start`). If you're not live yet it waits
+and retries every 30 seconds.
+
+## Writing rules
+
+Rules live under `rules:` in `config.yml`. **Every matching rule runs**, top to bottom, unless a
+rule has `stop: true`. `config.example.yml` has many ready-made examples.
+
+```yaml
+rules:
+  - name: Rose → zombie
+    on: gift
+    gift: Rose
+    commands:
+      - 'execute at {player} run summon minecraft:zombie ~ ~ ~ {CustomName:"{nickname}"}'
+
+  - name: Big gifts → lightning
+    on: gift
+    minDiamonds: 100      # coin value of ONE gift
+    perGift: false        # once per gift event, not once per gift in the streak
+    cooldown: 10
+    commands:
+      - "weather thunder 120"
+      - wait: 2           # seconds
+      - "execute at {player} run summon minecraft:lightning_bolt ~3 ~ ~3"
+
+  - name: "!tnt"
+    on: comment
+    match: "!tnt"
+    userCooldown: 30      # each viewer can do this once per 30 seconds
+    commands:
+      - 'execute at {player} run summon minecraft:tnt ~ ~4 ~ {fuse:60}'
+
+  - name: Every 100 likes
+    on: like
+    every: 100
+    commands:
+      - "execute at {player} run summon minecraft:chicken ~ ~1 ~"
+```
+
+### Rule options
+
+| Option | For | Meaning |
+|---|---|---|
+| `on` | all | `gift`, `comment`, `like`, `follow`, `share`, `join`, `subscribe`, `connected` |
+| `commands` | all | list of commands (no `/` needed); an entry can also be `wait: 2` or a list (group) |
+| `name` | all | shown in the log and dashboard |
+| `enabled` | all | `false` turns the rule off |
+| `repeat` | all | run the commands N times per trigger |
+| `randomOne` | all | pick one entry of `commands` at random each time |
+| `cooldown` | all | seconds before the rule can fire again (for everyone) |
+| `userCooldown` | all | seconds before the same viewer can trigger it again |
+| `oncePerUser` | all | only once per viewer per session (default on for `follow` and `join`) |
+| `stop` | all | don't check rules below this one when it fires |
+| `gift` | gift | gift name, id, or a list; leave out to match any gift |
+| `minDiamonds` / `maxDiamonds` | gift | coin value range of one gift |
+| `perGift` | gift | default `true`: 5 roses = 5 runs. `false`: once per event |
+| `match` | comment | text or list of texts |
+| `matchMode` | comment | `command` (default: first word), `exact`, `contains`, `regex`, `any` |
+| `every` | like | run once per N likes |
+| `perUser` | like | count `every` per viewer instead of all together |
+
+### Placeholders
+
+| Placeholder | Value |
+|---|---|
+| `{player}` | your Minecraft name from config |
+| `{nickname}` / `{user}` | viewer's display name / @handle |
+| `{safeUser}` | handle with only `A-Z a-z 0-9 _` (max 16), for places that need a plain name |
+| `{giftName}` `{giftId}` `{count}` | gift info; `count` is how many in this trigger |
+| `{diamonds}` `{totalDiamonds}` | coin value of one gift / of all `count` gifts |
+| `{comment}` `{args}` `{arg1}` `{arg2}` `{arg3}` | full comment; text after the `!command`; its words |
+| `{likes}` `{totalLikes}` | likes in this event / likes on the stream so far |
+| `{subMonth}` | subscription month |
+| `{i}` `{times}` | which repetition this is (1-based) / how many in total |
+| `{random:1-10}` | random whole number in a range, e.g. `~{random:-5-5}` |
+| `{randomOf:zombie\|skeleton}` | random pick from a list |
+
+Viewer text is cleaned before it's put into a command: line breaks, control characters and `§`
+color codes are removed, and `"` and `\` are escaped, so it's safe inside `"..."` in `tellraw`,
+`title` and NBT like `CustomName:"{nickname}"`.
+
+### Command syntax and Minecraft versions
+
+Commands are sent as-is, so use the syntax of **your** server's version. The examples use
+current Java Edition syntax (text components as SNBT/JSON, `fuse` for TNT). For example
+`CustomName:"{nickname}"` works on 1.21.5+, while older versions need
+`CustomName:'{"text":"{nickname}"}'`. If a command is wrong, the dashboard shows the server's
+error message next to it.
+
+## Dashboard
+
+<http://127.0.0.1:8787>: connection status, stream stats, live log of TikTok events and every
+command with the server's reply, the event simulator, a command console, per-rule Test buttons,
+and Pause / Clear queue / Reload config.
+
+It only listens on your own computer by default (`dashboard.host: 127.0.0.1`), and it refuses
+requests from other websites, so a web page open in your browser can't send commands to your
+server.
+
+## Settings reference
+
+```yaml
+tiktok:
+  username: ""            # your @handle
+  apiKey: ""              # optional Euler Stream key (see below)
+  reconnectSeconds: 30
+  streakMode: live        # live | end
+rcon: { host: 127.0.0.1, port: 25575, password: "" }
+player: "@p"
+queue:
+  commandsPerSecond: 20
+  maxQueue: 1000
+  maxRepeat: 100          # most runs one trigger can cause
+dashboard: { enabled: true, host: 127.0.0.1, port: 8787 }
+```
+
+Command-line options: `--config <file>`, `--offline` (no TikTok, use the simulator),
+`--no-dashboard`.
+
+## How the TikTok connection works (and its limits)
+
+TikTok has no official API for reading LIVE events. Like TikFinity and every similar tool,
+this uses an unofficial connection, the open-source
+[TikTok-Live-Connector](https://github.com/zerodytrash/TikTok-Live-Connector) library, so:
+
+- TikTok can change things and break it; updating usually fixes it: `npm update tiktok-live-connector`
+- Connecting goes through Euler Stream's signing server, which is free with rate limits. If you
+  see rate-limit or sign errors, get a key at eulerstream.com and put it in `tiktok.apiKey`.
+- Gift names are TikTok's names (they vary by region/language). When live, the exact names appear
+  in the dashboard log; copy them into your rules, or use `minDiamonds` instead of names.
+
+## Troubleshooting
+
+| Message | Fix |
+|---|---|
+| `Cannot reach RCON at …` | Server not running, `enable-rcon=true` missing, wrong host/port, or a firewall |
+| `RCON authentication failed` | `rcon.password` doesn't match `server.properties` |
+| `@name is not live right now` | Normal before you go live; it keeps retrying |
+| Command shows red in the log | Minecraft rejected it. The reply says why (usually syntax for your version) |
+| Too much happening at once | Lower `queue.maxRepeat`, add `cooldown`, or press Pause / Clear queue |
+
+## Development
+
+```bash
+npm test
+```
+
+Tests cover the RCON protocol (against a fake server), rule matching, cooldowns, like counters,
+gift streaks, placeholders and escaping.
