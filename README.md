@@ -24,6 +24,7 @@ to update when Minecraft updates. Any command you can type in the server console
   real Minecraft pictures and TikTok gift pictures, as a PNG or a live **OBS overlay**
 - **Profiles**: separate sets of rules ("Survival", "Chaos night") that you switch in one click
 - **English and Ukrainian**: the dashboard, editor, previews, OBS overlay and messages, switchable at any time
+- **Gift picker** with pictures and coin prices; your region's real gift list is saved the first time you go live
 - Gift rules by gift name or id, by coin value (`minDiamonds` / `maxDiamonds`), or for any gift
 - Correct gift streak handling: 5 roses run the command 5 times (live, or once at the end of the streak)
 - Chat commands like `!tnt`, `!say hello`, with `{args}`, plus `exact`, `contains`, `regex` matching
@@ -135,9 +136,13 @@ Open the dashboard (<http://127.0.0.1:8787>) and click **Rule editor**.
 
 1. **+ New rule**, or pick a rule on the left.
 2. **When**: choose the event.
-   - *Gift*: pick one or more gifts (the list shows coin values; while you're live it also
-     includes your stream's real gift list), or leave it empty for any gift. Optionally limit it
-     to a coin range, e.g. "at least 100 coins".
+   - *Gift*: click **🎁 Choose gifts** to pick from a grid of gifts with pictures and coin prices
+     (search, filter by price, sort), or type a name. Leave it empty for any gift. Optionally limit
+     it to a coin range, e.g. "at least 100 coins".
+
+     The first time the bridge connects to your LIVE, it saves your region's full gift list and
+     the gifts' pictures (`cache/gifts/`), so the picker shows your real gifts from then on, also
+     offline. Before that it shows popular gifts with approximate prices.
    - *Likes*: "run once every **N** likes".
    - *Comment*: e.g. starts with the word `!tnt`.
    - Follow, share, subscribe, join, or "the bridge connects".
@@ -199,8 +204,8 @@ no installation, the tab offers to download the game files from Mojang once (abo
 the `cache` folder). Minecraft's art isn't included with this app because it belongs to Mojang.
 Anything without a picture shows as a letter tile.
 
-**Gift pictures** are saved to `cache/gifts` the first time TikTok sends them while you're live,
-so they are there for later. You can upload your own (PNG, WebP, JPEG or GIF, up to 2 MB) for any
+**Gift pictures** are saved to `cache/gifts` when the bridge connects to your LIVE (pictures for
+your region's whole gift list) and whenever a gift arrives, so they are there for later. You can upload your own (PNG, WebP, JPEG or GIF, up to 2 MB) for any
 gift in the Preview tab, which also works before your first stream.
 
 ## Language

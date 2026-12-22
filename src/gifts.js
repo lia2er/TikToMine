@@ -1,20 +1,37 @@
-// A few common TikTok gifts for the dashboard simulator. Coin values are approximate and
-// TikTok changes its gift catalog by region and over time: when you are live, the real gift
-// names and values appear in the dashboard log, so copy names from there into your rules.
+// Popular TikTok gifts, used by the gift picker and the simulator before your first stream.
+// Coin values are approximate, and TikTok's gifts differ by region and change over time: once
+// you go live, the bridge saves your region's real gift list (with pictures) and uses that.
 export const GIFTS = [
   { name: 'Rose', diamonds: 1 },
   { name: 'TikTok', diamonds: 1 },
   { name: 'GG', diamonds: 1 },
   { name: 'Ice Cream Cone', diamonds: 1 },
   { name: 'Heart Me', diamonds: 1 },
+  { name: 'Thumbs Up', diamonds: 1 },
+  { name: 'Heart', diamonds: 1 },
+  { name: 'Cake Slice', diamonds: 1 },
+  { name: 'Glow Stick', diamonds: 1 },
+  { name: 'Love you', diamonds: 1 },
   { name: 'Finger Heart', diamonds: 5 },
   { name: 'Rosa', diamonds: 10 },
+  { name: 'Friendship Necklace', diamonds: 10 },
   { name: 'Perfume', diamonds: 20 },
   { name: 'Doughnut', diamonds: 30 },
+  { name: 'Paper Crane', diamonds: 99 },
   { name: 'Hand Hearts', diamonds: 100 },
   { name: 'Confetti', diamonds: 100 },
+  { name: 'Sunglasses', diamonds: 199 },
   { name: 'Corgi', diamonds: 299 },
+  { name: 'Boxing Gloves', diamonds: 299 },
   { name: 'Money Gun', diamonds: 500 },
+  { name: 'Swan', diamonds: 699 },
+  { name: 'Train', diamonds: 899 },
   { name: 'Galaxy', diamonds: 1000 },
+  { name: 'Fireworks', diamonds: 1088 },
+  { name: 'Motorcycle', diamonds: 2988 },
+  { name: 'Private Jet', diamonds: 4888 },
+  { name: 'Sports Car', diamonds: 7000 },
+  { name: 'Interstellar', diamonds: 10000 },
   { name: 'Lion', diamonds: 29999 },
+  { name: 'TikTok Universe', diamonds: 44999 },
 ];

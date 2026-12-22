@@ -165,6 +165,8 @@ export class TikTokSource extends EventEmitter {
       this.lastError = null;
       this.roomId = state?.roomId;
       this.emit('status');
+      const catalog = this.giftCatalog();
+      if (catalog.length) this.emit('catalog', catalog);
       this.emit('event', { type: 'connected', user: { id: '', uniqueId: this.cfg.username, nickname: this.cfg.username } });
     } catch (err) {
       if (this.conn !== conn) return;

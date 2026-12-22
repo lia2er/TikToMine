@@ -155,6 +155,10 @@ export const MESSAGES = {
   // Pictures
   'pic.notImage': n('That file is not a PNG, WebP, JPEG or GIF picture', 'Цей файл не є зображенням PNG, WebP, JPEG чи GIF'),
   'pic.tooBig': n('Pictures can be at most 2 MB', 'Зображення може бути не більше 2 МБ'),
+  'gifts.catalogSaved': n('Saved your stream\'s gift list ({n} gifts) for the gift picker; fetching their pictures in the background.',
+    'Збережено список подарунків вашого стріму (подарунків: {n}) для вибору подарунків; картинки завантажуються у фоні.'),
+  'gifts.catalogFailed': n('Could not save the gift list: {error}', 'Не вдалося зберегти список подарунків: {error}'),
+  'gifts.picturesSaved': n('Saved {n} gift pictures.', 'Збережено картинок подарунків: {n}.'),
   'pic.saved': n('Saved the picture of the "{name}" gift for previews', 'Зображення подарунка «{name}» збережено для прев’ю'),
   'pic.uploaded': n('Saved your picture for the "{name}" gift', 'Ваше зображення для подарунка «{name}» збережено'),
   'pic.failed': n('Could not download the picture of the "{name}" gift: {error}', 'Не вдалося завантажити зображення подарунка «{name}»: {error}'),
