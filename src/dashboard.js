@@ -6,6 +6,7 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { tr } from './messages.js';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 const STATIC = {
@@ -14,6 +15,8 @@ const STATIC = {
   '/overlay': { file: 'overlay.html', type: 'text/html; charset=utf-8' },
   '/actions.js': { file: 'actions.js', type: 'text/javascript; charset=utf-8' },
   '/preview.js': { file: 'preview.js', type: 'text/javascript; charset=utf-8' },
+  '/i18n.js': { file: 'i18n.js', type: 'text/javascript; charset=utf-8' },
+  '/mcnames.js': { file: 'mcnames.js', type: 'text/javascript; charset=utf-8' },
 };
 
 export function startDashboard({ host, port }, app) {
@@ -50,7 +53,7 @@ export function startDashboard({ host, port }, app) {
     // Block DNS-rebinding: only answer to the names this dashboard is actually reached by.
     const hostName = String(req.headers.host || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase();
     const allowedHosts = ['localhost', '127.0.0.1', '::1', String(host).toLowerCase(), ...(app.config().dashboard.allowedHosts || [])];
-    if (host !== '0.0.0.0' && !allowedHosts.includes(hostName)) return send(res, 403, { error: 'Forbidden host' });
+    if (host !== '0.0.0.0' && !allowedHosts.includes(hostName)) return send(res, 403, { error: tr('dash.forbidden') });
     try {
       const page = STATIC[url.pathname];
       if (req.method === 'GET' && page) {
@@ -72,7 +75,8 @@ export function startDashboard({ host, port }, app) {
         res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-cache' });
         return fs.createReadStream(found.file).pipe(res);
       }
-      if (req.method === 'GET' && url.pathname === '/api/preview-data') return send(res, 200, app.previewData());
+      if (req.method === 'GET' && url.pathname === '/api/preview-data') return send(res, 200, app.previewData(url.searchParams.get('lang')));
+      if (req.method === 'GET' && url.pathname === '/api/mc-names') return send(res, 200, app.textures.names(url.searchParams.get('lang') || app.language()));
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, app.state());
       if (req.method === 'GET' && url.pathname === '/api/profiles') return send(res, 200, app.profiles.list());
       if (req.method === 'GET' && url.pathname === '/api/rules') return send(res, 200, { rules: app.readRawRules() });
@@ -91,14 +95,14 @@ export function startDashboard({ host, port }, app) {
         const ct = req.headers['content-type'] || '';
         const origin = req.headers.origin;
         if (!ct.startsWith('application/json') || (origin && new URL(origin).host !== req.headers.host)) {
-          return send(res, 403, { error: 'Forbidden' });
+          return send(res, 403, { error: tr('dash.forbidden') });
         }
         const body = await readJson(req, url.pathname === '/api/gift-image' ? 4 * 1024 * 1024 : 64 * 1024);
         switch (url.pathname) {
           case '/api/simulate': return send(res, 200, { fired: app.simulate(body) });
           case '/api/command': {
             const cmd = String(body.cmd || '').trim();
-            if (!cmd) return send(res, 400, { error: 'Empty command' });
+            if (!cmd) return send(res, 400, { error: tr('dash.emptyCommand') });
             app.engine.enqueue(cmd, 'console');
             return send(res, 200, { ok: true });
           }
@@ -108,6 +112,8 @@ export function startDashboard({ host, port }, app) {
           case '/api/gift-image': return send(res, 200, app.saveGiftImage(String(body.name || ''), Buffer.from(String(body.data || ''), 'base64')));
           case '/api/gift-image/delete': return send(res, 200, app.removeGiftImage(String(body.name || '')));
           case '/api/textures/download': return send(res, 200, await app.textures.download());
+          case '/api/names/download': return send(res, 200, await app.textures.downloadNames(String(body.lang || app.language())));
+          case '/api/language': return send(res, 200, app.setLanguage(body.language));
           case '/api/profiles/switch': return send(res, 200, app.profiles.switchTo(body.name));
           case '/api/profiles/create': return send(res, 200, app.profiles.create(body.name, body.copyFrom));
           case '/api/profiles/rename': return send(res, 200, app.profiles.rename(body.from, body.to));
@@ -123,7 +129,7 @@ export function startDashboard({ host, port }, app) {
           default: break;
         }
       }
-      send(res, 404, { error: 'Not found' });
+      send(res, 404, { error: tr('dash.notFound') });
     } catch (err) {
       send(res, err.message === 'Body too large' ? 413 : 400, { error: err.message });
     }
@@ -131,8 +137,8 @@ export function startDashboard({ host, port }, app) {
 
   server.on('error', (err) => {
     app.engine.log('error', err.code === 'EADDRINUSE'
-      ? `Dashboard port ${port} is already in use. Change dashboard.port in config.yml.`
-      : `Dashboard: ${err.message}`);
+      ? tr('dash.portInUse', { port })
+      : tr('dash.error', { error: err.message }));
   });
   server.listen(port, host);
   return { server, broadcast, close: () => { for (const c of clients) c.end(); server.close(); } };

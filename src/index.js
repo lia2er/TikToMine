@@ -15,10 +15,14 @@ import { Engine, describe } from './engine.js';
 import { TikTokSource } from './tiktok.js';
 import { startDashboard } from './dashboard.js';
 import { GIFTS } from './gifts.js';
+import { tr, setLanguage, getLanguage, resolveLanguage } from './messages.js';
+import { normalizeLanguage, LANGUAGES } from '../public/i18n.js';
 import { Textures } from './textures.js';
 import { GiftImages, giftSlug } from './giftimages.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+/** The built-in profile is "Default" in files and shown in the user's language. */
+const shownProfile = (name) => (isDefaultProfile(name) ? tr('profile.default') : name);
 
 // Where config.yml lives by default. Inside an AppImage the app folder is read-only, so use the
 // folder the .AppImage file is in (portable, like on Windows), or ~/.config if that isn't writable.
@@ -59,6 +63,7 @@ function parseArgs(argv) {
     if (a === '--config' || a === '-c') args.config = path.resolve(argv[++i]);
     else if (a === '--offline') args.offline = true;
     else if (a === '--profile' || a === '-p') args.profile = argv[++i];
+    else if (a === '--lang' || a === '-l') args.lang = normalizeLanguage(argv[++i]) || undefined;
     else if (a === '--no-dashboard') args.dashboard = false;
     else if (a === '--help' || a === '-h') args.help = true;
   }
@@ -76,13 +81,17 @@ const print = (level, msg) => {
 };
 
 const args = parseArgs(process.argv.slice(2));
+/** Language from --lang, else config.yml's "language", else the computer's language. */
+function pickLanguage(configFile) {
+  if (args.lang) return args.lang;
+  let setting;
+  try { setting = YAML.parse(fs.readFileSync(configFile, 'utf8'))?.language; } catch { /* no or broken config yet */ }
+  return resolveLanguage(setting);
+}
+setLanguage(pickLanguage(args.config));
+
 if (args.help) {
-  console.log(`Usage: tiktok-mc-bridge [options]   (npm start -- [options] from source)
-  -c, --config <file>  config file (default: config.yml next to the app, or
-                       next to the .AppImage file)
-  -p, --profile <name> start with this rule profile (default: the one picked in the dashboard)
-  --offline            do not connect to TikTok (test rules with the dashboard simulator)
-  --no-dashboard       do not start the web dashboard`);
+  console.log(tr('cli.help'));
   process.exit(0);
 }
 
@@ -94,7 +103,10 @@ if (!INTERACTIVE) {
 
 let firstRun = false;
 if (!fs.existsSync(args.config)) {
-  fs.copyFileSync(path.join(ROOT, 'config.example.yml'), args.config);
+  // A new config in the user's language (comments, rule names, chat texts).
+  const uk = path.join(ROOT, 'config.example.uk.yml');
+  const example = getLanguage() === 'uk' && fs.existsSync(uk) ? uk : path.join(ROOT, 'config.example.yml');
+  fs.copyFileSync(example, args.config);
   firstRun = true;
 }
 
@@ -102,8 +114,8 @@ let config;
 try {
   config = loadConfig(args.config, { profile: args.profile });
 } catch (err) {
-  print('error', `Config error: ${err.message}`);
-  notifyDesktop('TikTok → Minecraft: config error', err.message);
+  print('error', tr('config.error', { error: err.message }));
+  notifyDesktop(tr('config.errorTitle'), err.message);
   process.exit(1);
 }
 
@@ -128,8 +140,8 @@ engine.on('command', (c) => {
   forward('command', c);
 });
 
-rcon.on('connected', () => { engine.log('info', `RCON connected to ${config.rcon.host}:${config.rcon.port}`); forward('status', state()); });
-rcon.on('disconnected', (err) => { engine.log('warn', `RCON disconnected: ${err.message}`); forward('status', state()); });
+rcon.on('connected', () => { engine.log('info', tr('rcon.connected', { addr: `${config.rcon.host}:${config.rcon.port}` })); forward('status', state()); });
+rcon.on('disconnected', (err) => { engine.log('warn', tr('rcon.disconnected', { error: err.message })); forward('status', state()); });
 rcon.on('error', (err) => engine.log('error', err.message));
 
 tiktok.on('event', (e) => engine.handle(e));
@@ -140,10 +152,10 @@ tiktok.on('status', () => {
   const st = tiktok.state;
   if (st !== prevTikTokState) {
     if (st === 'connected') {
-      engine.log('info', `Connected to TikTok LIVE of @${config.tiktok.username}`);
+      engine.log('info', tr('tt.connected', { user: config.tiktok.username }));
       lastTikTokError = '';
     } else if (st === 'connecting' && prevTikTokState !== 'waiting') {
-      engine.log('info', `Connecting to TikTok LIVE of @${config.tiktok.username}…`);
+      engine.log('info', tr('tt.connecting', { user: config.tiktok.username }));
     } else if (st === 'waiting' && tiktok.lastError !== lastTikTokError) {
       // Same error on every retry (e.g. "not live right now") is only printed once.
       lastTikTokError = tiktok.lastError;
@@ -168,20 +180,22 @@ function state() {
     configFile: args.config,
     profile: config.profile,
     profileFile: config.profileFile,
+    language: getLanguage(),
+    languageSetting: args.lang ? args.lang : (config.language || 'auto'),
   };
 }
 
 function summarize(r) {
   const bits = [];
-  if (r.on === 'gift') bits.push(r.giftLabels.length ? r.giftLabels.join(', ') : 'any gift');
-  if (r.on === 'gift' && r.minDiamonds) bits.push(`≥${r.minDiamonds} coins`);
-  if (r.on === 'comment') bits.push(r.matchMode === 'any' ? 'any comment' : `${r.matchMode}: ${r.match.join(', ')}`);
-  if (r.on === 'like') bits.push(r.every ? `every ${r.every} likes${r.perUser ? ' per viewer' : ''}` : 'every like event');
+  if (r.on === 'gift') bits.push(r.giftLabels.length ? r.giftLabels.join(', ') : tr('sum.anyGift'));
+  if (r.on === 'gift' && r.minDiamonds) bits.push(tr('sum.minCoins', { n: r.minDiamonds }));
+  if (r.on === 'comment') bits.push(r.matchMode === 'any' ? tr('sum.anyComment') : `${r.matchMode}: ${r.match.join(', ')}`);
+  if (r.on === 'like') bits.push(r.every ? tr('sum.everyLikes', { n: r.every }) + (r.perUser ? tr('sum.perViewer') : '') : tr('sum.everyLikeEvent'));
   if (r.repeat > 1) bits.push(`×${r.repeat}`);
-  if (r.cooldown) bits.push(`cooldown ${r.cooldown}s`);
-  if (r.userCooldown) bits.push(`per-viewer cooldown ${r.userCooldown}s`);
-  if (r.oncePerUser) bits.push('once per viewer');
-  bits.push(`${r.commands.length} command${r.commands.length === 1 ? '' : 's'}`);
+  if (r.cooldown) bits.push(tr('sum.cooldown', { n: r.cooldown }));
+  if (r.userCooldown) bits.push(tr('sum.userCooldown', { n: r.userCooldown }));
+  if (r.oncePerUser) bits.push(tr('sum.once'));
+  bits.push(tr('sum.commands', { n: r.commands.length }));
   return bits.join(' · ');
 }
 
@@ -208,7 +222,7 @@ function simulate(body) {
 
 function testRule(index) {
   const r = config.rules[index];
-  if (!r) throw new Error('No such rule');
+  if (!r) throw new Error(tr('rules.noSuch'));
   return testRuleObject(r);
 }
 
@@ -261,23 +275,21 @@ function writeOwnFile(file, text) {
   fs.writeFileSync(file, text);
 }
 
-const profileHeader = (name) => `# Rule profile "${name}" for tiktok-mc-bridge.\n`
-  + '# Switch profiles in the dashboard. Shared settings (TikTok, RCON, ...) are in config.yml;\n'
-  + '# you can also put player:, rcon: or queue: here to override them for this profile only.\n';
+const profileHeader = (name) => tr('profile.header', { name });
 
 /** Saves the editor's rules into the active profile, keeping everything else (and its comments). */
 function saveRules(rules) {
-  if (!Array.isArray(rules)) throw new Error('rules must be a list');
+  if (!Array.isArray(rules)) throw new Error(tr('rules.notList'));
   normalizeConfig({ rules }); // throws a readable error if a rule is invalid
   const file = config.profileFile;
   const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : profileHeader(config.profile);
   const doc = YAML.parseDocument(text);
-  if (doc.errors.length) throw new Error(`${path.basename(file)} has a YAML error, fix it first: ${doc.errors[0].message}`);
+  if (doc.errors.length) throw new Error(tr('config.yamlFixFirst', { file: path.basename(file), error: doc.errors[0].message }));
   if (fs.existsSync(file)) writeOwnFile(`${file}.bak`, text);
   if (!doc.contents) doc.contents = doc.createNode({});
   doc.set('rules', doc.createNode(rules));
   writeOwnFile(file, doc.toString({ lineWidth: 0 }));
-  engine.log('info', `Saved ${rules.length} rule(s) to profile "${config.profile}" (previous version: ${path.basename(file)}.bak)`);
+  engine.log('info', tr('rules.saved', { n: rules.length, profile: shownProfile(config.profile), backup: `${path.basename(file)}.bak` }));
   return reload();
 }
 
@@ -285,15 +297,32 @@ function saveRules(rules) {
 function setConfigKey(key, value) {
   const text = fs.readFileSync(args.config, 'utf8');
   const doc = YAML.parseDocument(text);
-  if (doc.errors.length) throw new Error(`config.yml has a YAML error, fix it first: ${doc.errors[0].message}`);
-  if (value === undefined) doc.delete(key); else doc.set(key, value);
+  if (doc.errors.length) throw new Error(tr('config.yamlFixFirst', { file: 'config.yml', error: doc.errors[0].message }));
+  if (value === undefined) doc.delete(key);
+  else if (doc.has(key)) doc.set(key, value);
+  else if (YAML.isMap(doc.contents)) doc.contents.items.unshift(doc.createPair(key, value)); // new keys go on top, where people look
+  else doc.set(key, value);
   writeOwnFile(args.config, doc.toString({ lineWidth: 0 }));
 }
 
 function findProfile(name) {
   const p = listProfiles(args.config).find((x) => x.name.toLowerCase() === String(name ?? '').trim().toLowerCase());
-  if (!p) throw new Error(`No profile called "${name}"`);
+  if (!p) throw new Error(tr('profile.noSuch', { name }));
   return p;
+}
+
+/** Changes the language (en/uk/auto), remembers it in config.yml, and tells every open page. */
+function setUiLanguage(value) {
+  const v = String(value || '').toLowerCase();
+  const lang = v === 'auto' ? 'auto' : normalizeLanguage(v);
+  if (!lang) throw new Error(tr('config.language'));
+  args.lang = undefined; // a --lang given at startup no longer applies
+  setConfigKey('language', lang);
+  setLanguage(resolveLanguage(lang));
+  engine.log('info', tr('language.set'));
+  forward('status', state());
+  forward('language', { language: getLanguage(), setting: lang });
+  return { ok: true, language: getLanguage(), setting: lang };
 }
 
 const profiles = {
@@ -304,31 +333,31 @@ const profiles = {
     args.profile = undefined; // a --profile given at startup no longer applies
     setConfigKey('profile', isDefaultProfile(p.name) ? undefined : p.name);
     const res = reload();
-    if (res.ok) engine.log('info', `Switched to profile "${config.profile}" (${config.rules.length} rules)`);
+    if (res.ok) engine.log('info', tr('profile.switched', { name: shownProfile(config.profile), n: config.rules.length }));
     return res;
   },
 
   create(name, copyFrom) {
     const n = validateProfileName(name);
-    if (isDefaultProfile(n)) throw new Error('"Default" is the built-in profile; pick another name');
-    if (listProfiles(args.config).some((x) => x.name.toLowerCase() === n.toLowerCase())) throw new Error(`A profile called "${n}" already exists`);
+    if (isDefaultProfile(n)) throw new Error(tr('profile.reserved'));
+    if (listProfiles(args.config).some((x) => x.name.toLowerCase() === n.toLowerCase())) throw new Error(tr('profile.exists', { name: n }));
     let rules = [];
     if (copyFrom) {
       const src = findProfile(copyFrom);
       rules = (YAML.parse(fs.readFileSync(src.file, 'utf8')) || {}).rules || [];
     }
     writeOwnFile(profileFile(args.config, n), profileHeader(n) + YAML.stringify({ rules }, { lineWidth: 0 }));
-    engine.log('info', copyFrom ? `Created profile "${n}" as a copy of "${copyFrom}"` : `Created empty profile "${n}"`);
+    engine.log('info', copyFrom ? tr('profile.copied', { name: n, from: shownProfile(copyFrom) }) : tr('profile.created', { name: n }));
     return profiles.list();
   },
 
   rename(from, to) {
     const src = findProfile(from);
-    if (isDefaultProfile(src.name)) throw new Error('The Default profile can\'t be renamed');
+    if (isDefaultProfile(src.name)) throw new Error(tr('profile.cantRename'));
     const n = validateProfileName(to);
-    if (isDefaultProfile(n)) throw new Error('"Default" is the built-in profile; pick another name');
+    if (isDefaultProfile(n)) throw new Error(tr('profile.reserved'));
     const clash = listProfiles(args.config).find((x) => x.name.toLowerCase() === n.toLowerCase());
-    if (clash && clash.name !== src.name) throw new Error(`A profile called "${n}" already exists`);
+    if (clash && clash.name !== src.name) throw new Error(tr('profile.exists', { name: n }));
     const wasActive = config.profile === src.name;
     lastSelfWrite = Date.now();
     fs.renameSync(src.file, profileFile(args.config, n));
@@ -338,23 +367,24 @@ const profiles = {
       setConfigKey('profile', n);
       reload();
     }
-    engine.log('info', `Renamed profile "${src.name}" to "${n}"`);
+    engine.log('info', tr('profile.renamed', { from: src.name, to: n }));
     return profiles.list();
   },
 
   remove(name) {
     const src = findProfile(name);
-    if (isDefaultProfile(src.name)) throw new Error('The Default profile can\'t be deleted');
+    if (isDefaultProfile(src.name)) throw new Error(tr('profile.cantDelete'));
     if (config.profile === src.name) profiles.switchTo(DEFAULT_PROFILE);
     lastSelfWrite = Date.now();
     fs.renameSync(src.file, `${src.file}.deleted`); // kept on disk in case it was a mistake
-    engine.log('warn', `Deleted profile "${src.name}" (kept as ${path.basename(src.file)}.deleted)`);
+    engine.log('warn', tr('profile.deleted', { name: src.name, file: `${path.basename(src.file)}.deleted` }));
     return profiles.list();
   },
 };
 
 function reload() {
   try {
+    if (!args.lang) setLanguage(resolveLanguage(YAML.parse(fs.readFileSync(args.config, 'utf8'))?.language));
     const next = loadConfig(args.config, { profile: args.profile });
     config = next;
     engine.setConfig(next);
@@ -362,12 +392,12 @@ function reload() {
     if (!args.offline) tiktok.configure(next.tiktok);
     for (const w of next.warnings) engine.log('warn', w);
     watchConfigFiles();
-    engine.log('info', `Loaded profile "${next.profile}": ${next.rules.length} rule(s)`);
+    engine.log('info', tr('profile.loaded', { name: shownProfile(next.profile), n: next.rules.length }));
     forward('status', state());
     forward('rules', { profile: next.profile });
     return { ok: true, rules: next.rules.length, profile: next.profile };
   } catch (err) {
-    engine.log('error', `Config not reloaded: ${err.message}`);
+    engine.log('error', tr('config.notReloaded', { error: err.message }));
     return { ok: false, error: err.message };
   }
 }
@@ -388,8 +418,11 @@ function watchConfigFiles() {
 watchConfigFiles();
 
 /** Everything the preview needs: the active profile's rules, gift values, which pictures exist. */
-function previewData() {
+function previewData(lang) {
+  const language = normalizeLanguage(lang) || getLanguage();
   return {
+    language,
+    names: textures.names(language),
     profile: config.profile,
     rules: readRawRules(),
     gifts: allGifts(),
@@ -416,34 +449,38 @@ const app = {
   saveRules,
   allGifts,
   profiles,
+  setLanguage: setUiLanguage,
+  languages: () => LANGUAGES,
+  language: () => getLanguage(),
   previewData,
   textures,
   giftImage,
-  saveGiftImage: (name, buf) => { const ext = giftImages.save(name, buf); engine.log('info', `Saved your picture for the "${name}" gift`); return { ok: true, ext, slug: giftSlug(name) }; },
+  saveGiftImage: (name, buf) => { const ext = giftImages.save(name, buf); engine.log('info', tr('pic.uploaded', { name })); return { ok: true, ext, slug: giftSlug(name) }; },
   removeGiftImage: (name) => { giftImages.remove(name); return { ok: true }; },
   reload,
   reconnectTikTok: () => { if (!args.offline) { tiktok.stop(); tiktok.start(); } },
   quit: () => shutdown(),
 };
 
-print('ok', 'tiktok-mc-bridge started');
-print('info', `Config: ${args.config}`);
-print('info', `Profile: ${config.profile} (${config.rules.length} rules)`);
+print('ok', tr('start.started'));
+print('info', tr('start.language'));
+print('info', tr('start.config', { file: args.config }));
+print('info', tr('start.profile', { name: shownProfile(config.profile), n: config.rules.length }));
 for (const w of config.warnings) print('warn', w);
-if (logFile) print('info', `Log file: ${logFile}`);
+if (logFile) print('info', tr('start.logFile', { file: logFile }));
 if (firstRun) {
-  engine.log('warn', `First run: created ${args.config}`);
-  engine.log('warn', 'Open it, set your TikTok name, the RCON password and your Minecraft name, and save. It reloads by itself.');
+  engine.log('warn', tr('start.firstRun', { file: args.config }));
+  engine.log('warn', tr('start.firstRunHelp'));
 }
 rcon.start();
-if (args.offline) engine.log('warn', 'Offline mode: not connecting to TikTok. Use the dashboard simulator.');
+if (args.offline) engine.log('warn', tr('start.offline'));
 else tiktok.start();
 if (args.dashboard && config.dashboard.enabled) {
   dash = startDashboard(config.dashboard, app);
   dash.server.on('listening', () => {
     const shown = config.dashboard.host === '0.0.0.0' ? 'localhost' : config.dashboard.host;
     const url = `http://${shown}:${config.dashboard.port}`;
-    print('ok', `Dashboard: ${url}`);
+    print('ok', tr('start.dashboard', { url }));
     if (!INTERACTIVE || process.argv.includes('--open')) openInBrowser(url);
   });
 }
@@ -452,7 +489,7 @@ let shuttingDown = false;
 function shutdown() {
   if (shuttingDown) return;
   shuttingDown = true;
-  print('info', 'Shutting down…');
+  print('info', tr('start.shutdown'));
   tiktok.stop();
   rcon.stop();
   dash?.close();

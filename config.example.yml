@@ -3,6 +3,10 @@
 #  Saving this file reloads it automatically while the bridge is running.
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Language of the dashboard, previews and messages: en (English), uk (Українська),
+# or auto (your computer's language). Also changeable at the top of the dashboard.
+language: auto
+
 tiktok:
   # Your TikTok @handle (without @). You must be LIVE for the bridge to connect;
   # until then it keeps retrying.

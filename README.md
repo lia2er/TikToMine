@@ -1,5 +1,7 @@
 # TikToMine
 
+**English** · [Українська](README.uk.md)
+
 Turn TikTok LIVE **gifts, comments, likes, follows, shares, subscriptions and joins** into
 Minecraft commands. It's a free, open alternative to TikFinity + ServerTap.
 
@@ -21,6 +23,7 @@ to update when Minecraft updates. Any command you can type in the server console
 - **Automatic previews**: a picture of your rules ("Rose → Zombie", "100 likes → Chicken") with
   real Minecraft pictures and TikTok gift pictures, as a PNG or a live **OBS overlay**
 - **Profiles**: separate sets of rules ("Survival", "Chaos night") that you switch in one click
+- **English and Ukrainian**: the dashboard, editor, previews, OBS overlay and messages, switchable at any time
 - Gift rules by gift name or id, by coin value (`minDiamonds` / `maxDiamonds`), or for any gift
 - Correct gift streak handling: 5 roses run the command 5 times (live, or once at the end of the streak)
 - Chat commands like `!tnt`, `!say hello`, with `{args}`, plus `exact`, `contains`, `regex` matching
@@ -197,6 +200,24 @@ Anything without a picture shows as a letter tile.
 so they are there for later. You can upload your own (PNG, WebP, JPEG or GIF, up to 2 MB) for any
 gift in the Preview tab, which also works before your first stream.
 
+## Language
+
+The bridge speaks **English** and **Ukrainian** (Українська): the dashboard, the rule editor, the
+preview pictures, the OBS overlay, log messages and errors.
+
+- Switch with the **EN / УКР** menu at the top of the dashboard. Everything changes right away,
+  unsaved rule edits included, and the choice is saved as `language:` in `config.yml`.
+- `language: auto` (the default) follows your computer's language. `--lang uk` or `--lang en`
+  overrides it for one run.
+- Mob, item and effect names in the preview and editor come from Minecraft's own translations.
+  They're read from your game files when possible; otherwise a built-in list is used. The Preview
+  tab can download the official names from Mojang.
+- On first run in Ukrainian, `config.yml` is made from `config.example.uk.yml`, with Ukrainian rule
+  names and messages.
+- Things TikTok and Minecraft define stay as they are: gift names (as TikTok sends them), and
+  mob/item ids and commands (`zombie`, `summon`). The OBS overlay follows the dashboard's language;
+  add `&lang=uk` or `&lang=en` to its address to fix it.
+
 ## Writing rules by hand
 
 Rules live under `rules:` in `config.yml`. **Every matching rule runs**, top to bottom, unless a
@@ -315,10 +336,11 @@ queue:
 dashboard: { enabled: true, host: 127.0.0.1, port: 8787 }
 textures: { jar: "" }     # Minecraft client .jar for preview pictures; empty = find it
 profile: ""               # set by the dashboard's profile menu
+language: auto            # en | uk | auto (your computer's language)
 ```
 
-Command-line options: `--config <file>`, `--profile <name>`, `--offline` (no TikTok, use the
-simulator), `--no-dashboard`.
+Command-line options: `--config <file>`, `--profile <name>`, `--lang <en|uk>`, `--offline` (no
+TikTok, use the simulator), `--no-dashboard`.
 
 Next to `config.yml` the bridge keeps `profiles/` (rule profiles), `cache/` (preview pictures; safe
 to delete) and, when started without a terminal, `tiktok-mc-bridge.log`.
@@ -354,5 +376,5 @@ npm test
 ```
 
 Tests cover the RCON protocol (against a fake server), rule matching, cooldowns, like counters,
-gift streaks, placeholders, escaping, every editor action type, profiles, reading textures from
+gift streaks, placeholders, escaping, every editor action type, profiles, both languages (same keys and placeholders), reading textures from
 a game `.jar`, gift pictures, and turning rules into preview cards.
