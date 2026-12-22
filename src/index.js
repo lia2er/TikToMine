@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { loadConfig } from './config.js';
+import YAML from 'yaml';
+import { loadConfig, normalizeConfig, normalizeRule } from './config.js';
 import { RconClient } from './rcon.js';
 import { Engine, describe } from './engine.js';
 import { TikTokSource } from './tiktok.js';
@@ -154,7 +155,6 @@ function state() {
     queue: engine.queue.length,
     paused: engine.paused,
     rules: config.rules.map((r, index) => ({ index, name: r.name, on: r.on, enabled: r.enabled, summary: summarize(r) })),
-    gifts: GIFTS,
     configFile: args.config,
   };
 }
@@ -197,11 +197,22 @@ function simulate(body) {
 function testRule(index) {
   const r = config.rules[index];
   if (!r) throw new Error('No such rule');
+  return testRuleObject(r);
+}
+
+/** Tests a rule straight from the editor, before it is saved. */
+function testRuleDef(raw) {
+  return testRuleObject(normalizeRule(raw, 0));
+}
+
+function testRuleObject(r) {
   const sample = { type: r.on, user: { id: 'sim-test', uniqueId: 'test_viewer', nickname: 'Test Viewer' }, simulated: true };
   if (r.on === 'gift') {
-    const name = r.gifts[0] && !/^\d+$/.test(r.gifts[0]) ? r.gifts[0] : 'Rose';
-    const known = GIFTS.find((g) => g.name.toLowerCase() === name);
-    sample.gift = { id: known?.id ?? r.gifts[0] ?? '0', name: known?.name ?? name, diamonds: Math.max(known?.diamonds ?? 1, r.minDiamonds), count: 1 };
+    const label = r.giftLabels?.[0];
+    const name = label && !/^\d+$/.test(label) ? label : 'Rose';
+    const known = allGifts().find((g) => g.name.toLowerCase() === name.toLowerCase());
+    const diamonds = Math.min(Math.max(known?.diamonds ?? 1, r.minDiamonds), r.maxDiamonds);
+    sample.gift = { id: label ?? '0', name: known?.name ?? name, diamonds, count: 1 };
   }
   if (r.on === 'comment') {
     sample.comment = r.matchMode === 'any' || r.matchMode === 'regex' ? 'hello' : `${r.match[0]} test`;
@@ -213,6 +224,34 @@ function testRule(index) {
   engine.emit('tiktok', sample);
   engine._fire(r, sample, r.repeat);
   return [r.name];
+}
+
+/** Gift names for the editor: built-in list + this stream's gift catalog + gifts seen so far. */
+function allGifts() {
+  const byName = new Map();
+  for (const g of [...GIFTS, ...tiktok.giftCatalog(), ...tiktok.seenGifts.values()]) {
+    if (g?.name) byName.set(g.name.toLowerCase(), { name: g.name, diamonds: Number(g.diamonds) || 0 });
+  }
+  return [...byName.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name));
+}
+
+function readRawRules() {
+  const raw = YAML.parse(fs.readFileSync(args.config, 'utf8')) || {};
+  return Array.isArray(raw.rules) ? raw.rules : [];
+}
+
+/** Saves the editor's rules into config.yml, keeping everything else (and its comments) as it was. */
+function saveRules(rules) {
+  if (!Array.isArray(rules)) throw new Error('rules must be a list');
+  const text = fs.readFileSync(args.config, 'utf8');
+  const doc = YAML.parseDocument(text);
+  if (doc.errors.length) throw new Error(`config.yml has a YAML error, fix it first: ${doc.errors[0].message}`);
+  normalizeConfig({ ...(doc.toJS() || {}), rules }); // throws a readable error if a rule is invalid
+  fs.writeFileSync(`${args.config}.bak`, text);
+  doc.set('rules', doc.createNode(rules));
+  fs.writeFileSync(args.config, doc.toString({ lineWidth: 0 }));
+  engine.log('info', `Saved ${rules.length} rule(s) from the editor (previous version: ${path.basename(args.config)}.bak)`);
+  return reload();
 }
 
 function reload() {
@@ -244,6 +283,10 @@ const app = {
   state,
   simulate,
   testRule,
+  testRuleDef,
+  readRawRules,
+  saveRules,
+  allGifts,
   reload,
   reconnectTikTok: () => { if (!args.offline) { tiktok.stop(); tiktok.start(); } },
   quit: () => shutdown(),

@@ -74,6 +74,14 @@ export class TikTokSource extends EventEmitter {
     this.viewers = 0;
     this.timer = null;
     this.conn = null;
+    this.seenGifts = new Map();
+  }
+
+  /** The gift list TikTok sent for this stream (names and coin values), if connected. */
+  giftCatalog() {
+    const list = this.conn?.availableGifts;
+    if (!Array.isArray(list)) return [];
+    return list.map((g) => ({ name: g.name, diamonds: Number(g.diamond_count ?? g.diamondCount ?? 0) })).filter((g) => g.name);
   }
 
   configure(cfg) {
@@ -170,16 +178,15 @@ export class TikTokSource extends EventEmitter {
       if (!count) return;
       const g = msg.gift || {};
       const ext = msg.extendedGiftInfo || {};
-      emit({
-        type: 'gift',
-        user: normalizeUser(msg.user),
-        gift: {
-          id: String(msg.giftId ?? g.id ?? ''),
-          name: g.name || ext.name || `Gift ${msg.giftId}`,
-          diamonds: Number(g.diamondCount ?? ext.diamond_count ?? 0),
-          count,
-        },
-      });
+      const gift = {
+        id: String(msg.giftId ?? g.id ?? ''),
+        name: g.name || ext.name || `Gift ${msg.giftId}`,
+        diamonds: Number(g.diamondCount ?? ext.diamond_count ?? 0),
+        count,
+      };
+      // Remember real gift names, so the rule editor can offer them.
+      this.seenGifts.set(gift.name.toLowerCase(), { name: gift.name, diamonds: gift.diamonds });
+      emit({ type: 'gift', user: normalizeUser(msg.user), gift });
     }));
 
     conn.on(WebcastEvent.CHAT, guard((msg) => emit({ type: 'comment', user: normalizeUser(msg.user), comment: msg.comment ?? msg.content ?? '' })));

@@ -15,6 +15,9 @@ to update when Minecraft updates. Any command you can type in the server console
 
 ## Features
 
+- **Visual rule editor** in the dashboard: pick a trigger (which gift, coin range, every N likes,
+  `!command`…) and add actions from a menu (spawn mobs, give items, effects, TNT, lightning,
+  titles, sounds, weather, time, waits, custom commands) with a live preview of the commands
 - Gift rules by gift name or id, by coin value (`minDiamonds` / `maxDiamonds`), or for any gift
 - Correct gift streak handling: 5 roses run the command 5 times (live, or once at the end of the streak)
 - Chat commands like `!tnt`, `!say hello`, with `{args}`, plus `exact`, `contains`, `regex` matching
@@ -117,7 +120,43 @@ button in the dashboard and watch the commands run in-game.
 When you go live, start it normally (`start.bat` / `npm start`). If you're not live yet it waits
 and retries every 30 seconds.
 
-## Writing rules
+## Rule editor
+
+Open the dashboard (<http://127.0.0.1:8787>) and click **Rule editor**.
+
+1. **+ New rule**, or pick a rule on the left.
+2. **When**: choose the event.
+   - *Gift*: pick one or more gifts (the list shows coin values; while you're live it also
+     includes your stream's real gift list), or leave it empty for any gift. Optionally limit it
+     to a coin range, e.g. "at least 100 coins".
+   - *Likes*: "run once every **N** likes".
+   - *Comment*: e.g. starts with the word `!tnt`.
+   - Follow, share, subscribe, join, or "the bridge connects".
+3. **Then do**: add actions from the menu. Each one shows the exact Minecraft command(s) it will
+   send. Click a placeholder chip (`{nickname}`, `{giftName}`, `{count}`…) to insert it into the
+   last text box you clicked.
+4. **Limits & options**: repeat, cooldowns, once per viewer, "pick ONE action at random"
+   (mystery box), and "stop here".
+5. **▶ Test this rule now** runs it in Minecraft as "Test Viewer", even before saving.
+6. **Save & apply**: it's live immediately. The previous file is kept as `config.yml.bak`.
+
+| Action | Settings |
+|---|---|
+| Spawn mob | mob, how many, name it after the viewer, distance from you, extra NBT |
+| Give item | item, how many |
+| Potion effect | effect, seconds, level |
+| Drop TNT | how many, fuse seconds, height |
+| Lightning strike | how many, distance |
+| Message / title | chat, big title, title + subtitle, or action bar; text; color |
+| Play sound | sound, volume, pitch |
+| Weather / Time of day | clear/rain/thunder and duration / day, noon, night, midnight |
+| Wait | seconds before the next action |
+| Custom command(s) | any Minecraft commands, one per line |
+
+The editor writes the `rules:` section of `config.yml` and keeps the rest of the file and its
+comments. If you've written rules by hand, they open as "Custom command" actions.
+
+## Writing rules by hand
 
 Rules live under `rules:` in `config.yml`. **Every matching rule runs**, top to bottom, unless a
 rule has `stop: true`. `config.example.yml` has many ready-made examples.
@@ -127,43 +166,46 @@ rules:
   - name: Rose → zombie
     on: gift
     gift: Rose
-    commands:
-      - 'execute at {player} run summon minecraft:zombie ~ ~ ~ {CustomName:"{nickname}"}'
+    actions:
+      - { type: spawn, mob: zombie, amount: 1, nameTag: true, distance: 3 }
 
   - name: Big gifts → lightning
     on: gift
     minDiamonds: 100      # coin value of ONE gift
     perGift: false        # once per gift event, not once per gift in the streak
     cooldown: 10
-    commands:
-      - "weather thunder 120"
-      - wait: 2           # seconds
-      - "execute at {player} run summon minecraft:lightning_bolt ~3 ~ ~3"
+    actions:
+      - { type: weather, weather: thunder, seconds: 120 }
+      - { type: wait, seconds: 2 }
+      - { type: lightning, amount: 2, distance: 5 }
 
   - name: "!tnt"
     on: comment
     match: "!tnt"
     userCooldown: 30      # each viewer can do this once per 30 seconds
-    commands:
+    commands:             # raw commands work too (run after any actions)
       - 'execute at {player} run summon minecraft:tnt ~ ~4 ~ {fuse:60}'
 
   - name: Every 100 likes
     on: like
     every: 100
-    commands:
-      - "execute at {player} run summon minecraft:chicken ~ ~1 ~"
+    actions:
+      - { type: give, item: diamond, amount: 1 }
 ```
+
+The action types and their settings are listed at the top of `config.example.yml`.
 
 ### Rule options
 
 | Option | For | Meaning |
 |---|---|---|
 | `on` | all | `gift`, `comment`, `like`, `follow`, `share`, `join`, `subscribe`, `connected` |
-| `commands` | all | list of commands (no `/` needed); an entry can also be `wait: 2` or a list (group) |
+| `actions` | all | list of ready-made actions (see Rule editor); this is what the editor writes |
+| `commands` | all | raw commands (no `/` needed), run after the actions; an entry can also be `wait: 2` or a list (group) |
 | `name` | all | shown in the log and dashboard |
 | `enabled` | all | `false` turns the rule off |
 | `repeat` | all | run the commands N times per trigger |
-| `randomOne` | all | pick one entry of `commands` at random each time |
+| `randomOne` | all | pick ONE action (or `commands` entry) at random each time |
 | `cooldown` | all | seconds before the rule can fire again (for everyone) |
 | `userCooldown` | all | seconds before the same viewer can trigger it again |
 | `oncePerUser` | all | only once per viewer per session (default on for `follow` and `join`) |
@@ -263,4 +305,4 @@ npm test
 ```
 
 Tests cover the RCON protocol (against a fake server), rule matching, cooldowns, like counters,
-gift streaks, placeholders and escaping.
+gift streaks, placeholders, escaping, and every editor action type.

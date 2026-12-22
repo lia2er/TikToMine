@@ -43,15 +43,28 @@ dashboard:
 # ─────────────────────────────────────────────────────────────────────────────
 #  RULES
 #
+#  Easiest: edit these in the dashboard's "Rule editor" tab (http://127.0.0.1:8787).
+#  It writes this section for you. If you prefer editing by hand:
+#
 #  Every rule has:
-#    on:        gift | comment | like | follow | share | join | subscribe | connected
-#    commands:  Minecraft commands (no leading slash). Entries can be:
-#                 - "a command"
-#                 - wait: 2                  (pause 2 seconds before the next one)
-#                 - ["cmd 1", "cmd 2"]       (a group, useful with randomOne)
+#    on:       gift | comment | like | follow | share | join | subscribe | connected
+#    actions:  what to do, in order. Types and their settings:
+#                spawn   mob, amount, nameTag, distance, nbt
+#                give    item, amount
+#                effect  effect, seconds, level
+#                tnt     amount, fuse (s), height
+#                lightning  amount, distance
+#                message style (chat|title|subtitle|actionbar), text, subtext, color
+#                sound   sound, volume, pitch
+#                weather weather (clear|rain|thunder), seconds
+#                time    time (day|noon|night|midnight)
+#                wait    seconds
+#                command command (any Minecraft commands, one per line, no /)
+#    commands: (optional) raw Minecraft commands, run after the actions. Entries:
+#                - "a command"   - wait: 2   - ["cmd 1", "cmd 2"] (a group)
 #
 #  Optional for every rule:
-#    name, enabled (true/false), repeat (run N times), randomOne (pick one entry
+#    name, enabled (true/false), repeat (run N times), randomOne (pick ONE action
 #    at random), cooldown (seconds, whole rule), userCooldown (seconds, per viewer),
 #    oncePerUser (default true for follow/join), stop (don't check later rules)
 #
@@ -63,16 +76,15 @@ dashboard:
 #  like:     every: 100   run once per 100 likes (all viewers together)
 #            perUser: true  count likes per viewer instead
 #
-#  Placeholders (viewer text is cleaned so it can't break out of quotes):
+#  Placeholders, usable in any text (viewer text is cleaned so it can't break out of quotes):
 #    {player} {user} {nickname} {safeUser} {userId}
 #    {giftName} {giftId} {count} {diamonds} {totalDiamonds}
 #    {comment} {args} {arg1} {arg2} {arg3}       (args = text after the !command)
 #    {likes} {totalLikes} {subMonth} {i} {times}
 #    {random:1-10}  {randomOf:zombie|skeleton|spider}
 #
-#  Command syntax below is for current Java Edition. If you run an older
-#  server, adjust NBT/components for your version (e.g. CustomName before 1.21.5
-#  needed JSON text: CustomName:'{"text":"name"}').
+#  Built-in actions use current Java Edition syntax (1.21.5 and newer). On older
+#  servers use "command" actions with your version's syntax.
 # ─────────────────────────────────────────────────────────────────────────────
 
 rules:
@@ -80,126 +92,129 @@ rules:
   - name: Thank gifters
     on: gift
     perGift: false
-    commands:
-      - 'tellraw @a [{"text":"🎁 ","color":"gold"},{"text":"{nickname}","color":"aqua"},{"text":" sent {count}× {giftName}","color":"yellow"}]'
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"🎁 ","color":"gold"},{"text":"{nickname}","color":"aqua"},{"text":" sent {count}× {giftName}","color":"yellow"}]'
 
   - name: Rose → zombie
     on: gift
     gift: Rose
-    commands:
-      - 'execute at {player} run summon minecraft:zombie ~{random:-4-4} ~ ~{random:-4-4} {CustomName:"{nickname}",CustomNameVisible:1b}'
+    actions:
+      - { type: spawn, mob: zombie, amount: 1, nameTag: true, distance: 3 }
 
   - name: TikTok → diamond
     on: gift
     gift: TikTok
-    commands:
-      - "give {player} minecraft:diamond 1"
+    actions:
+      - { type: give, item: diamond, amount: 1 }
 
   - name: Finger Heart → heal
     on: gift
     gift: Finger Heart
-    commands:
-      - "effect give {player} minecraft:instant_health 1 1"
-      - "execute at {player} run particle minecraft:heart ~ ~2 ~ 0.6 0.4 0.6 0 12"
+    actions:
+      - { type: effect, effect: instant_health, seconds: 1, level: 2 }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 0.6 0.4 0.6 0 12" }
 
-  - name: Doughnut → mystery mob
+  - name: Doughnut → mystery box
     on: gift
     gift: Doughnut
     randomOne: true
-    commands:
-      - 'execute at {player} run summon minecraft:creeper ~3 ~ ~ {CustomName:"{nickname}"}'
-      - 'execute at {player} run summon minecraft:skeleton ~3 ~ ~ {CustomName:"{nickname}"}'
-      - 'execute at {player} run summon minecraft:pig ~3 ~ ~ {CustomName:"{nickname}"}'
-      - "give {player} minecraft:golden_apple 2"
+    actions:
+      - { type: spawn, mob: creeper, amount: 1, nameTag: true, distance: 4 }
+      - { type: spawn, mob: skeleton, amount: 2, nameTag: true, distance: 4 }
+      - { type: spawn, mob: pig, amount: 3, nameTag: true, distance: 3 }
+      - { type: give, item: golden_apple, amount: 2 }
 
   - name: Big gift (100+ coins) → storm
     on: gift
     minDiamonds: 100
     perGift: false
     cooldown: 10
-    commands:
-      - 'title {player} title {"text":"⚡ {nickname} ⚡","color":"light_purple"}'
-      - "weather thunder 120"
-      - wait: 2
-      - "execute at {player} run summon minecraft:lightning_bolt ~5 ~ ~5"
-      - "execute at {player} run summon minecraft:lightning_bolt ~-5 ~ ~-5"
+    actions:
+      - { type: message, style: title, text: "⚡ {nickname} ⚡", color: light_purple }
+      - { type: weather, weather: thunder, seconds: 120 }
+      - { type: wait, seconds: 2 }
+      - { type: lightning, amount: 2, distance: 5 }
 
   - name: Galaxy+ (1000+ coins) → ravager
     on: gift
     minDiamonds: 1000
-    commands:
-      - 'execute at {player} run summon minecraft:ravager ~6 ~ ~ {CustomName:"{nickname}",CustomNameVisible:1b}'
+    actions:
+      - { type: spawn, mob: ravager, amount: 1, nameTag: true, distance: 6 }
 
   # Chat commands
   - name: "!tnt"
     on: comment
     match: "!tnt"
     userCooldown: 30
-    commands:
-      - 'execute at {player} run summon minecraft:tnt ~ ~4 ~ {fuse:60}'
-      - 'tellraw @a {"text":"💣 {nickname} dropped TNT!","color":"red"}'
+    actions:
+      - { type: tnt, amount: 1, fuse: 3, height: 4 }
+      - { type: message, style: chat, text: "💣 {nickname} dropped TNT!", color: red }
 
   - name: "!say"
     on: comment
     match: ["!say", "!msg"]
     userCooldown: 10
-    commands:
-      - 'tellraw @a [{"text":"[TikTok] {nickname}: ","color":"aqua"},{"text":"{args}","color":"white"}]'
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"[TikTok] {nickname}: ","color":"aqua"},{"text":"{args}","color":"white"}]'
 
   - name: "!day"
     on: comment
     match: "!day"
     cooldown: 60
-    commands: ["time set day"]
+    actions:
+      - { type: time, time: day }
 
   - name: "!night"
     on: comment
     match: "!night"
     cooldown: 60
-    commands: ["time set midnight"]
+    actions:
+      - { type: time, time: midnight }
 
   # Likes
   - name: Every 100 likes → chicken
     on: like
     every: 100
-    commands:
-      - 'execute at {player} run summon minecraft:chicken ~ ~1 ~'
+    actions:
+      - { type: spawn, mob: chicken, amount: 1, nameTag: false, distance: 2 }
 
   - name: Every 1000 likes → speed
     on: like
     every: 1000
-    commands:
-      - "effect give {player} minecraft:speed 30 1"
-      - 'title {player} actionbar {"text":"❤ {totalLikes} likes!","color":"red"}'
+    actions:
+      - { type: effect, effect: speed, seconds: 30, level: 2 }
+      - { type: message, style: actionbar, text: "❤ {totalLikes} likes!", color: red }
 
   # Social
   - name: Follow → hearts
     on: follow
-    commands:
-      - 'tellraw @a {"text":"➕ {nickname} followed!","color":"green"}'
-      - "execute at {player} run particle minecraft:heart ~ ~2 ~ 1 0.5 1 0 20"
-      - "execute at {player} run playsound minecraft:entity.player.levelup master {player}"
+    actions:
+      - { type: message, style: chat, text: "➕ {nickname} followed!", color: green }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 1 0.5 1 0 20" }
+      - { type: sound, sound: entity.player.levelup, volume: 1, pitch: 1 }
 
   - name: Share → bread
     on: share
     userCooldown: 60
-    commands:
-      - "give {player} minecraft:bread 3"
-      - 'tellraw @a {"text":"↗ {nickname} shared the stream","color":"green"}'
+    actions:
+      - { type: give, item: bread, amount: 3 }
+      - { type: message, style: chat, text: "↗ {nickname} shared the stream", color: green }
 
   - name: Subscriber → totem
     on: subscribe
-    commands:
-      - "give {player} minecraft:totem_of_undying 1"
-      - 'title {player} title {"text":"⭐ {nickname} subscribed!","color":"gold"}'
+    actions:
+      - { type: give, item: totem_of_undying, amount: 1 }
+      - { type: message, style: title, text: "⭐ {nickname} subscribed!", color: gold }
 
   - name: Viewer joined
     on: join
     enabled: false   # joins are very frequent; turn on if you want them
-    commands:
-      - 'title {player} actionbar {"text":"👋 {nickname} joined","color":"gray"}'
+    actions:
+      - { type: message, style: actionbar, text: "👋 {nickname} joined", color: gray }
 
   - name: Bridge connected
     on: connected
-    commands:
-      - 'tellraw @a {"text":"✔ TikTok LIVE connected","color":"green"}'
+    actions:
+      - { type: message, style: chat, text: "✔ TikTok LIVE connected", color: green }

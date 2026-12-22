@@ -49,7 +49,13 @@ export function startDashboard({ host, port }, app) {
         res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
         return fs.createReadStream(path.join(PUBLIC, 'index.html')).pipe(res);
       }
+      if (req.method === 'GET' && url.pathname === '/actions.js') {
+        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
+        return fs.createReadStream(path.join(PUBLIC, 'actions.js')).pipe(res);
+      }
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, app.state());
+      if (req.method === 'GET' && url.pathname === '/api/rules') return send(res, 200, { rules: app.readRawRules() });
+      if (req.method === 'GET' && url.pathname === '/api/gifts') return send(res, 200, { gifts: app.allGifts() });
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         res.write(': hello\n\n');
@@ -76,6 +82,10 @@ export function startDashboard({ host, port }, app) {
             return send(res, 200, { ok: true });
           }
           case '/api/test-rule': return send(res, 200, { fired: app.testRule(Number(body.index)) });
+          case '/api/test-rule-def':
+            try { return send(res, 200, { fired: app.testRuleDef(body.rule) }); } catch (e) { return send(res, 400, { error: e.message }); }
+          case '/api/rules':
+            try { return send(res, 200, app.saveRules(body.rules)); } catch (e) { return send(res, 400, { error: e.message }); }
           case '/api/pause': app.engine.setPaused(!!body.paused); return send(res, 200, { ok: true });
           case '/api/clear': return send(res, 200, { cleared: app.engine.clearQueue() });
           case '/api/reset': app.engine.resetState(); return send(res, 200, { ok: true });

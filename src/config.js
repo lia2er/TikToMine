@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import YAML from 'yaml';
+import { compileAction } from '../public/actions.js';
 
 export const EVENT_TYPES = ['gift', 'comment', 'like', 'follow', 'share', 'join', 'subscribe', 'connected'];
 
@@ -47,9 +48,18 @@ export function normalizeRule(raw, index) {
   if (!EVENT_TYPES.includes(on)) {
     throw new Error(`${where}: "on" must be one of ${EVENT_TYPES.join(', ')} (got "${raw.on ?? ''}")`);
   }
-  const commands = toList(raw.commands);
-  if (commands.length === 0) throw new Error(`${where}: needs at least one entry under "commands"`);
-  for (const c of commands) {
+  // "actions" (from the dashboard editor) are turned into commands; hand-written "commands" follow them.
+  const actions = toList(raw.actions);
+  const compiled = actions.map((a, i) => {
+    try {
+      return compileAction(a);
+    } catch (e) {
+      throw new Error(`${where}: action ${i + 1}: ${e.message}`);
+    }
+  });
+  const commands = [...compiled, ...toList(raw.commands)];
+  if (commands.length === 0) throw new Error(`${where}: needs at least one action or entry under "commands"`);
+  for (const c of toList(raw.commands)) {
     const ok = typeof c === 'string'
       || (Array.isArray(c) && c.every((x) => typeof x === 'string' || (x && typeof x.wait === 'number')))
       || (c && typeof c === 'object' && typeof c.wait === 'number');

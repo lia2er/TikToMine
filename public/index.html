@@ -6,18 +6,21 @@
 <title>TikTok → Minecraft bridge</title>
 <style>
   :root {
-    --bg: #101216; --panel: #181b21; --panel2: #1f232b; --line: #2b303a;
-    --text: #e6e8ec; --muted: #8b93a3; --accent: #4fd1a5; --warn: #f0b44c; --err: #f06a6a; --info: #6fb3ff;
+    --bg: #101216; --panel: #181b21; --panel2: #1f232b; --panel3: #262b35; --line: #2b303a;
+    --text: #e6e8ec; --muted: #8b93a3; --accent: #4fd1a5; --warn: #f0b44c; --err: #f06a6a; --info: #6fb3ff; --pink: #fe2c55;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
-  header { display: flex; align-items: center; gap: 16px; padding: 12px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
-  header h1 { font-size: 16px; margin: 0 12px 0 0; font-weight: 600; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); padding: 3px; border-radius: 8px; border: 1px solid var(--line); }
+  .tabs button { border: 0; background: transparent; padding: 5px 14px; }
+  .tabs button.on { background: var(--panel3); color: var(--text); }
   .pill { display: inline-flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 999px; background: var(--panel2); font-size: 13px; }
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.ok { background: var(--accent); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
-  header .spacer { flex: 1; }
-  main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 58px); }
+  .spacer { flex: 1; }
+  main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 56px); }
   @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } }
   .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
@@ -27,18 +30,29 @@
   .stat b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
   .stat span { color: var(--muted); font-size: 12px; }
   label { display: block; font-size: 12px; color: var(--muted); margin: 8px 0 4px; }
-  input, select { width: 100%; padding: 7px 9px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
-  .row { display: flex; gap: 8px; } .row > * { flex: 1; }
+  input, select, textarea { width: 100%; padding: 7px 9px; background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+  textarea { font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; min-height: 64px; resize: vertical; }
+  input[type=checkbox] { width: auto; accent-color: var(--accent); }
+  input:focus, select:focus, textarea:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+  .row { display: flex; gap: 8px; } .row > * { flex: 1; min-width: 0; }
   button { padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); font: inherit; cursor: pointer; }
   button:hover { border-color: var(--muted); }
   button.primary { background: var(--accent); color: #0b1410; border-color: var(--accent); font-weight: 600; }
-  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  button.danger { color: var(--err); }
+  button.small { padding: 3px 8px; font-size: 12px; }
+  button:disabled { opacity: .45; cursor: default; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
+  .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a3140; color: var(--info); text-transform: uppercase; white-space: nowrap; }
+  .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
+  .hidden { display: none !important; }
+  code { background: var(--panel3); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
+
+  /* Live tab */
   .rules { display: flex; flex-direction: column; gap: 6px; }
   .rule { display: flex; align-items: center; gap: 10px; background: var(--panel2); border-radius: 8px; padding: 8px 10px; }
   .rule .meta { flex: 1; min-width: 0; }
   .rule .name { font-weight: 600; }
   .rule .sum { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a3140; color: var(--info); text-transform: uppercase; }
   .rule.off { opacity: .5; }
   .logwrap { display: flex; flex-direction: column; min-height: 0; flex: 1; }
   #log { flex: 1; overflow: auto; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; background: #0c0e11; border-radius: 8px; padding: 10px; min-height: 300px; }
@@ -49,24 +63,62 @@
   .reply { color: var(--muted); }
   .filters { display: flex; gap: 12px; font-size: 12px; color: var(--muted); margin-bottom: 8px; align-items: center; flex-wrap: wrap; }
   .filters label { display: inline-flex; gap: 4px; margin: 0; align-items: center; }
-  .filters input { width: auto; }
-  .hint { color: var(--muted); font-size: 12px; margin-top: 8px; }
-  .hidden { display: none; }
+
+  /* Editor tab */
+  #editorView { grid-template-columns: minmax(280px, 340px) 1fr; }
+  .rlist { display: flex; flex-direction: column; gap: 6px; }
+  .ritem { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--panel2); cursor: pointer; border: 1px solid transparent; }
+  .ritem:hover { border-color: var(--line); }
+  .ritem.sel { border-color: var(--accent); background: var(--panel3); }
+  .ritem.off { opacity: .5; }
+  .ritem .meta { flex: 1; min-width: 0; }
+  .ritem .name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ritem .sum { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ritem.err .name { color: var(--err); }
+  .savebar { position: sticky; bottom: 0; display: flex; gap: 8px; align-items: center; padding: 10px 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; flex-wrap: wrap; }
+  .savebar .msg { flex: 1; color: var(--muted); font-size: 13px; min-width: 160px; }
+  .savebar .msg.dirty { color: var(--warn); }
+  .savebar .msg.bad { color: var(--err); }
+  .sentence { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 15px; }
+  .sentence select, .sentence input { width: auto; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip { display: inline-flex; gap: 6px; align-items: center; background: var(--panel3); border-radius: 999px; padding: 3px 4px 3px 10px; font-size: 13px; }
+  .chip small { color: var(--muted); }
+  .chip button { border: 0; background: transparent; padding: 0 6px; color: var(--muted); }
+  .opts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 12px; }
+  @media (max-width: 1100px) { .opts { grid-template-columns: 1fr 1fr; } }
+  .check { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--text); margin: 8px 0 0; cursor: pointer; }
+  .action { background: var(--panel2); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .action .head { display: flex; gap: 8px; align-items: center; }
+  .action .head select { width: auto; font-weight: 600; }
+  .action .num { color: var(--muted); font-size: 12px; min-width: 18px; }
+  .action .fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 0 10px; }
+  .action .fields .wide { grid-column: 1 / -1; }
+  .preview { margin-top: 8px; font: 12px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; color: #9fe8c9; background: #0c0e11; border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-all; }
+  .preview.bad { color: var(--err); }
+  .addrow { display: flex; gap: 6px; flex-wrap: wrap; }
+  .empty { color: var(--muted); padding: 30px; text-align: center; }
+  details summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .ph { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .ph code { cursor: pointer; }
+  .ph code:hover { background: var(--accent); color: #0b1410; }
 </style>
 </head>
 <body>
 <header>
   <h1>TikTok → Minecraft</h1>
+  <div class="tabs"><button id="tabLive" class="on">Live</button><button id="tabEditor">Rule editor</button></div>
   <span class="pill"><span class="dot" id="ttDot"></span><span id="ttText">TikTok…</span></span>
   <span class="pill"><span class="dot" id="mcDot"></span><span id="mcText">Minecraft…</span></span>
   <span class="pill">Queue <b id="queue">0</b></span>
   <span class="spacer"></span>
   <button id="pauseBtn">Pause</button>
   <button id="clearBtn" title="Throw away commands that are waiting to be sent">Clear queue</button>
-  <button id="reloadBtn" title="config.yml also reloads automatically when you save it">Reload config</button>
   <button id="quitBtn" title="Stop the bridge">Quit</button>
 </header>
-<main>
+
+<!-- ───────────── LIVE ───────────── -->
+<main id="liveView">
   <div class="col">
     <section>
       <h2>This stream</h2>
@@ -93,10 +145,7 @@
             <option value="subscribe">Subscribe</option>
           </select>
         </div>
-        <div>
-          <label for="simUser">Viewer</label>
-          <input id="simUser" value="test_viewer">
-        </div>
+        <div><label for="simUser">Viewer</label><input id="simUser" value="test_viewer"></div>
       </div>
       <div id="fGift">
         <div class="row">
@@ -104,7 +153,6 @@
           <div style="flex:.45"><label for="simCount">Count</label><input id="simCount" type="number" min="1" value="1"></div>
           <div style="flex:.55"><label for="simDiamonds">Coins each</label><input id="simDiamonds" type="number" min="0" placeholder="auto"></div>
         </div>
-        <datalist id="giftList"></datalist>
       </div>
       <div id="fComment" class="hidden"><label for="simComment">Comment</label><input id="simComment" value="!tnt"></div>
       <div id="fLike" class="hidden"><label for="simLikes">Likes</label><input id="simLikes" type="number" min="1" value="15"></div>
@@ -120,7 +168,8 @@
     <section>
       <h2>Rules</h2>
       <div class="rules" id="rules"></div>
-      <div class="hint">Edit rules in <code id="cfgPath">config.yml</code>. Changes load as soon as you save the file. <a href="#" id="resetLink" style="color:var(--muted)">Reset cooldowns & counters</a></div>
+      <div class="hint">Change rules in the <a href="#" id="toEditor" style="color:var(--accent)">Rule editor</a>, or in <code id="cfgPath">config.yml</code>.
+        <a href="#" id="resetLink" style="color:var(--muted)">Reset cooldowns &amp; counters</a></div>
     </section>
   </div>
 
@@ -131,8 +180,8 @@
         <label><input type="checkbox" data-k="tiktok" checked> TikTok events</label>
         <label><input type="checkbox" data-k="command" checked> Commands</label>
         <label><input type="checkbox" data-k="log" checked> Bridge messages</label>
-        <label><input type="checkbox" id="showLikes"> likes & joins</label>
-        <span class="spacer" style="flex:1"></span>
+        <label><input type="checkbox" id="showLikes"> likes &amp; joins</label>
+        <span class="spacer"></span>
         <button id="clearLog">Clear</button>
       </div>
       <div id="log"></div>
@@ -140,12 +189,82 @@
   </div>
 </main>
 
-<script>
-const $ = (id) => document.getElementById(id);
-const post = (url, body = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).then((r) => r.json());
-const fmt = (n) => Number(n || 0).toLocaleString();
-let paused = false;
+<!-- ───────────── EDITOR ───────────── -->
+<main id="editorView" class="hidden">
+  <div class="col">
+    <section>
+      <h2>Rules <span style="text-transform:none;letter-spacing:0">(top to bottom)</span></h2>
+      <div class="rlist" id="rlist"></div>
+      <div class="buttons"><button class="primary" id="addRule">+ New rule</button></div>
+      <div class="hint">Every rule that matches runs, unless a rule above it has “stop here” on.</div>
+    </section>
+  </div>
+  <div class="col" id="editCol">
+    <div id="editor"></div>
+    <div class="savebar">
+      <span class="msg" id="saveMsg">No changes</span>
+      <button id="discardBtn">Discard changes</button>
+      <button class="primary" id="saveBtn">Save &amp; apply</button>
+    </div>
+  </div>
+</main>
 
+<datalist id="giftList"></datalist>
+<datalist id="mobs"></datalist>
+<datalist id="items"></datalist>
+<datalist id="effects"></datalist>
+<datalist id="sounds"></datalist>
+
+<script type="module">
+import { ACTION_TYPES, MOBS, ITEMS, EFFECTS, SOUNDS, compileAction, commandsToActions, defaultAction } from '/actions.js';
+
+const $ = (id) => document.getElementById(id);
+const post = (url, body = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  .then(async (r) => ({ status: r.status, ...(await r.json()) }));
+const fmt = (n) => Number(n || 0).toLocaleString();
+
+/** Tiny DOM helper: h('div', {class:'x', onclick}, 'text', childNode, ...) */
+function h(tag, attrs = {}, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else if (k === 'checked') el.checked = !!v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const kid of kids.flat()) if (kid !== null && kid !== undefined && kid !== false) el.append(kid instanceof Node ? kid : String(kid));
+  return el;
+}
+
+const fillList = (id, values, labelOf) => { const dl = $(id); dl.innerHTML = ''; for (const v of values) dl.append(h('option', { value: typeof v === 'string' ? v : v.name, label: labelOf ? labelOf(v) : undefined })); };
+fillList('mobs', MOBS); fillList('items', ITEMS); fillList('effects', EFFECTS); fillList('sounds', SOUNDS);
+
+let gifts = [];
+async function loadGifts() {
+  try {
+    gifts = (await fetch('/api/gifts').then((r) => r.json())).gifts;
+    fillList('giftList', gifts, (g) => `${g.diamonds} coin${g.diamonds === 1 ? '' : 's'}`);
+  } catch { /* offline */ }
+}
+const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
+
+/* ═════════════ Tabs ═════════════ */
+function showTab(which) {
+  $('liveView').classList.toggle('hidden', which !== 'live');
+  $('editorView').classList.toggle('hidden', which !== 'editor');
+  $('tabLive').classList.toggle('on', which === 'live');
+  $('tabEditor').classList.toggle('on', which === 'editor');
+  if (which === 'editor') { loadGifts(); if (!loaded) loadRules(); }
+  history.replaceState(null, '', which === 'editor' ? '#editor' : '#');
+}
+$('tabLive').onclick = () => showTab('live');
+$('tabEditor').onclick = () => showTab('editor');
+$('toEditor').onclick = (e) => { e.preventDefault(); showTab('editor'); };
+
+/* ═════════════ Live ═════════════ */
+let paused = false;
 function renderState(s) {
   const tt = s.tiktok;
   $('ttDot').className = 'dot ' + (tt.state === 'connected' ? 'ok' : tt.state === 'connecting' || tt.state === 'offline mode' ? 'warn' : 'err');
@@ -163,30 +282,23 @@ function renderState(s) {
   $('sFollows').textContent = fmt(st.follows); $('sShares').textContent = fmt(st.shares);
   $('sViewers').textContent = fmt(tt.viewers); $('sSent').textContent = fmt(st.commandsSent);
   $('cfgPath').textContent = s.configFile;
-  if (s.rules) renderRules(s.rules);
-  if (s.gifts && !$('giftList').children.length) {
-    for (const g of s.gifts) { const o = document.createElement('option'); o.value = g.name; o.label = `${g.diamonds} coins`; $('giftList').append(o); }
-  }
+  if (s.rules) renderLiveRules(s.rules);
 }
 
 let rulesKey = '';
-function renderRules(rules) {
+function renderLiveRules(rules) {
   const key = JSON.stringify(rules);
   if (key === rulesKey) return;
   rulesKey = key;
   const box = $('rules');
   box.innerHTML = '';
-  if (!rules.length) box.innerHTML = '<div class="hint">No rules yet.</div>';
+  if (!rules.length) box.append(h('div', { class: 'hint' }, 'No rules yet.'));
   for (const r of rules) {
-    const el = document.createElement('div');
-    el.className = 'rule' + (r.enabled ? '' : ' off');
-    el.innerHTML = `<span class="tag"></span><div class="meta"><div class="name"></div><div class="sum"></div></div><button>Test</button>`;
-    el.querySelector('.tag').textContent = r.on;
-    el.querySelector('.name').textContent = r.name;
-    el.querySelector('.sum').textContent = r.summary;
-    el.querySelector('.sum').title = r.summary;
-    el.querySelector('button').onclick = () => post('/api/test-rule', { index: r.index });
-    box.append(el);
+    box.append(h('div', { class: 'rule' + (r.enabled ? '' : ' off') },
+      h('span', { class: 'tag' }, r.on),
+      h('div', { class: 'meta' }, h('div', { class: 'name' }, r.name), h('div', { class: 'sum', title: r.summary }, r.summary)),
+      h('button', { onclick: () => { showTab('editor'); if (loaded && !dirty) select(r.index); else pendingSelect = r.index; } }, 'Edit'),
+      h('button', { onclick: () => post('/api/test-rule', { index: r.index }) }, 'Test')));
   }
 }
 
@@ -194,29 +306,23 @@ async function refresh() {
   try { renderState(await fetch('/api/state').then((r) => r.json())); } catch { /* bridge stopped */ }
 }
 
-// Live log
 const log = $('log');
 const show = { tiktok: true, command: true, log: true };
 function addLine(kind, cls, text, extra, time, noisy) {
   const atBottom = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
-  const d = document.createElement('div');
+  const d = h('div', {}, h('span', { class: 't' }, new Date(time || Date.now()).toLocaleTimeString()), h('span', { class: cls }, text),
+    extra ? h('span', { class: 'reply' }, '  → ' + extra) : null);
   d.dataset.kind = kind;
   if (noisy) d.dataset.noisy = '1';
   if (!show[kind] || (noisy && !$('showLikes').checked)) d.classList.add('hidden');
-  const t = document.createElement('span'); t.className = 't'; t.textContent = new Date(time || Date.now()).toLocaleTimeString();
-  const m = document.createElement('span'); m.className = cls; m.textContent = text;
-  d.append(t, m);
-  if (extra) { const r = document.createElement('span'); r.className = 'reply'; r.textContent = '  → ' + extra; d.append(r); }
   log.append(d);
   while (log.children.length > 1500) log.firstChild.remove();
   if (atBottom) log.scrollTop = log.scrollHeight;
 }
 function applyFilters() {
-  for (const d of log.children) {
-    d.classList.toggle('hidden', !show[d.dataset.kind] || (d.dataset.noisy && !$('showLikes').checked));
-  }
+  for (const d of log.children) d.classList.toggle('hidden', !show[d.dataset.kind] || (d.dataset.noisy && !$('showLikes').checked));
 }
-document.querySelectorAll('.filters input[data-k]').forEach((cb) => cb.onchange = () => { show[cb.dataset.k] = cb.checked; applyFilters(); });
+document.querySelectorAll('.filters input[data-k]').forEach((cb) => { cb.onchange = () => { show[cb.dataset.k] = cb.checked; applyFilters(); }; });
 $('showLikes').onchange = applyFilters;
 $('clearLog').onclick = () => { log.innerHTML = ''; };
 
@@ -225,16 +331,12 @@ es.addEventListener('tiktok', (ev) => {
   const e = JSON.parse(ev.data);
   addLine('tiktok', 'k-tiktok', (e.simulated ? '[test] ' : '') + e.text, '', e.time, e.type === 'like' || e.type === 'join');
 });
-es.addEventListener('command', (ev) => {
-  const c = JSON.parse(ev.data);
-  addLine('command', c.ok ? 'k-ok' : 'k-fail', '/' + c.cmd, (c.reply || '').replace(/§./g, ''), c.time);
-});
+es.addEventListener('command', (ev) => { const c = JSON.parse(ev.data); addLine('command', c.ok ? 'k-ok' : 'k-fail', '/' + c.cmd, (c.reply || '').replace(/§./g, ''), c.time); });
 es.addEventListener('log', (ev) => { const l = JSON.parse(ev.data); addLine('log', 'k-' + l.level, l.msg, '', l.time); });
 es.addEventListener('status', (ev) => renderState(JSON.parse(ev.data)));
 
-// Simulator
-const fields = { gift: 'fGift', comment: 'fComment', like: 'fLike' };
-$('simType').onchange = () => { for (const [t, id] of Object.entries(fields)) $(id).classList.toggle('hidden', $('simType').value !== t); };
+const simFields = { gift: 'fGift', comment: 'fComment', like: 'fLike' };
+$('simType').onchange = () => { for (const [t, id] of Object.entries(simFields)) $(id).classList.toggle('hidden', $('simType').value !== t); };
 $('simBtn').onclick = async () => {
   const r = await post('/api/simulate', {
     type: $('simType').value, user: $('simUser').value, gift: $('simGift').value, count: $('simCount').value,
@@ -243,22 +345,390 @@ $('simBtn').onclick = async () => {
   $('simResult').textContent = r.error ? r.error : r.fired.length ? `Triggered: ${r.fired.join(', ')}` : 'No rule matched this event.';
   refresh();
 };
-
 const runCmd = async () => { const v = $('cmd').value.trim(); if (!v) return; await post('/api/command', { cmd: v }); $('cmd').value = ''; };
 $('cmdBtn').onclick = runCmd;
 $('cmd').onkeydown = (e) => { if (e.key === 'Enter') runCmd(); };
 $('pauseBtn').onclick = async () => { await post('/api/pause', { paused: !paused }); refresh(); };
 $('clearBtn').onclick = async () => { await post('/api/clear'); refresh(); };
-$('reloadBtn').onclick = async () => { const r = await post('/api/reload'); if (!r.ok) alert(r.error); refresh(); };
+$('resetLink').onclick = async (e) => { e.preventDefault(); await post('/api/reset'); };
 $('quitBtn').onclick = async () => {
   if (!confirm('Stop the bridge? Viewers\' gifts will no longer reach Minecraft.')) return;
   await post('/api/quit').catch(() => {});
   document.body.innerHTML = '<p style="padding:40px;font-size:16px">The bridge has stopped. You can close this tab.</p>';
 };
-$('resetLink').onclick = async (e) => { e.preventDefault(); await post('/api/reset'); };
+
+/* ═════════════ Rule editor ═════════════ */
+const EVENTS = {
+  gift: 'someone sends a gift',
+  like: 'the stream gets likes',
+  comment: 'someone comments',
+  follow: 'someone follows',
+  share: 'someone shares the stream',
+  subscribe: 'someone subscribes',
+  join: 'someone joins the stream',
+  connected: 'the bridge connects to your LIVE',
+};
+const MATCH_MODES = { command: 'starts with the word', exact: 'is exactly', contains: 'contains', regex: 'matches regex', any: 'is anything' };
+const PLACEHOLDERS = {
+  all: ['{nickname}', '{user}', '{player}', '{random:1-10}'],
+  gift: ['{giftName}', '{count}', '{diamonds}', '{totalDiamonds}'],
+  comment: ['{comment}', '{args}', '{arg1}'],
+  like: ['{likes}', '{totalLikes}'],
+  subscribe: ['{subMonth}'],
+};
+
+let rules = [];      // editor models
+let savedJson = '';  // to know when there are unsaved changes
+let selected = -1;
+let loaded = false;
+let dirty = false;
+let pendingSelect = null;
+let lastFocused = null; // text field that placeholder chips insert into
+
+const toList = (v) => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]);
+
+function toModel(raw) {
+  return {
+    name: raw.name || '',
+    enabled: raw.enabled !== false,
+    on: raw.on || 'gift',
+    gifts: toList(raw.gift ?? raw.gifts).map(String),
+    minDiamonds: raw.minDiamonds ?? '',
+    maxDiamonds: raw.maxDiamonds ?? '',
+    perGift: raw.perGift !== false,
+    match: toList(raw.match).map(String),
+    matchMode: raw.matchMode || 'command',
+    every: raw.every ?? '',
+    perUser: !!raw.perUser,
+    repeat: raw.repeat ?? 1,
+    cooldown: raw.cooldown ?? 0,
+    userCooldown: raw.userCooldown ?? 0,
+    oncePerUser: raw.oncePerUser ?? (raw.on === 'follow' || raw.on === 'join'),
+    randomOne: !!raw.randomOne,
+    stop: !!raw.stop,
+    actions: [...toList(raw.actions), ...commandsToActions(raw.commands)],
+  };
+}
+
+/** Editor model → tidy YAML-ready rule (defaults left out). */
+function toRaw(m) {
+  const r = { name: m.name.trim() || autoName(m), on: m.on };
+  if (!m.enabled) r.enabled = false;
+  if (m.on === 'gift') {
+    if (m.gifts.length === 1) r.gift = m.gifts[0]; else if (m.gifts.length) r.gift = [...m.gifts];
+    if (m.minDiamonds !== '' && Number(m.minDiamonds) > 0) r.minDiamonds = Number(m.minDiamonds);
+    if (m.maxDiamonds !== '' && m.maxDiamonds !== null) r.maxDiamonds = Number(m.maxDiamonds);
+    if (!m.perGift) r.perGift = false;
+  }
+  if (m.on === 'comment') {
+    if (m.matchMode !== 'any' && m.match.length) r.match = m.match.length === 1 ? m.match[0] : [...m.match];
+    if (m.matchMode !== 'command') r.matchMode = m.matchMode;
+  }
+  if (m.on === 'like') {
+    if (Number(m.every) > 0) r.every = Number(m.every);
+    if (m.perUser) r.perUser = true;
+  }
+  if (Number(m.repeat) > 1) r.repeat = Number(m.repeat);
+  if (Number(m.cooldown) > 0) r.cooldown = Number(m.cooldown);
+  if (Number(m.userCooldown) > 0) r.userCooldown = Number(m.userCooldown);
+  const defOnce = m.on === 'follow' || m.on === 'join';
+  if (m.on !== 'like' && !!m.oncePerUser !== defOnce) r.oncePerUser = !!m.oncePerUser;
+  if (m.randomOne) r.randomOne = true;
+  if (m.stop) r.stop = true;
+  r.actions = m.actions.map((a) => ({ ...a }));
+  return r;
+}
+
+function autoName(m) {
+  switch (m.on) {
+    case 'gift': return m.gifts.length ? m.gifts.join(' / ') : Number(m.minDiamonds) > 0 ? `Gifts ${m.minDiamonds}+ coins` : 'Any gift';
+    case 'like': return Number(m.every) > 0 ? `Every ${m.every} likes` : 'Likes';
+    case 'comment': return m.matchMode === 'any' || !m.match.length ? 'Any comment' : m.match.join(' / ');
+    default: return m.on[0].toUpperCase() + m.on.slice(1);
+  }
+}
+
+function triggerSummary(m) {
+  switch (m.on) {
+    case 'gift': {
+      let s = m.gifts.length ? m.gifts.join(', ') : 'any gift';
+      const lo = Number(m.minDiamonds) || 0; const hi = m.maxDiamonds === '' ? null : Number(m.maxDiamonds);
+      if (lo && hi !== null) s += ` · ${lo}–${hi} coins`; else if (lo) s += ` · ${lo}+ coins`; else if (hi !== null) s += ` · up to ${hi} coins`;
+      return s;
+    }
+    case 'like': return Number(m.every) > 0 ? `every ${m.every} likes${m.perUser ? ' per viewer' : ''}` : 'every like event';
+    case 'comment': return m.matchMode === 'any' || !m.match.length ? 'any comment' : `${MATCH_MODES[m.matchMode]} ${m.match.join(', ')}`;
+    default: return EVENTS[m.on];
+  }
+}
+
+function actionSummary(m) {
+  if (!m.actions.length) return 'no actions yet';
+  const names = m.actions.map((a) => {
+    switch (a.type) {
+      case 'spawn': return `${a.amount > 1 ? a.amount + '× ' : ''}${a.mob}`;
+      case 'give': return `${a.amount > 1 ? a.amount + '× ' : ''}${a.item}`;
+      case 'effect': return a.effect;
+      case 'wait': return null;
+      default: return ACTION_TYPES[a.type]?.label.toLowerCase();
+    }
+  }).filter(Boolean);
+  return (m.randomOne ? 'one of: ' : '') + names.join(', ');
+}
+
+async function loadRules() {
+  const r = await fetch('/api/rules').then((x) => x.json());
+  rules = r.rules.map(toModel);
+  savedJson = JSON.stringify(rules.map(toRaw));
+  loaded = true;
+  dirty = false;
+  const want = pendingSelect ?? (selected >= 0 ? Math.min(selected, rules.length - 1) : 0);
+  pendingSelect = null;
+  select(rules.length ? want : -1);
+  setMsg();
+}
+
+function changed() {
+  dirty = JSON.stringify(rules.map(toRaw)) !== savedJson;
+  setMsg();
+  renderList();
+}
+
+function setMsg(text, cls) {
+  const el = $('saveMsg');
+  el.className = 'msg' + (cls ? ' ' + cls : dirty ? ' dirty' : '');
+  el.textContent = text || (dirty ? 'Unsaved changes' : 'All changes saved');
+  $('saveBtn').disabled = !dirty;
+  $('discardBtn').disabled = !dirty;
+}
+
+function renderList() {
+  const box = $('rlist');
+  box.innerHTML = '';
+  if (!rules.length) box.append(h('div', { class: 'hint' }, 'No rules yet. Make your first one.'));
+  rules.forEach((m, i) => {
+    let bad = false;
+    try { m.actions.forEach(compileAction); bad = !m.actions.length; } catch { bad = true; }
+    box.append(h('div', { class: 'ritem' + (i === selected ? ' sel' : '') + (m.enabled ? '' : ' off') + (bad ? ' err' : ''), onclick: () => select(i) },
+      h('span', { class: 'tag' }, m.on),
+      h('div', { class: 'meta' },
+        h('div', { class: 'name' }, m.name || autoName(m)),
+        h('div', { class: 'sum' }, `${triggerSummary(m)} → ${actionSummary(m)}`))));
+  });
+}
+
+function select(i) {
+  selected = i;
+  renderList();
+  renderEditor();
+}
+
+/* ---- form helpers that write straight into the model ---- */
+function numInput(obj, key, attrs = {}, after) {
+  return h('input', { type: 'number', value: obj[key], ...attrs, oninput: (e) => { obj[key] = e.target.value === '' ? '' : Number(e.target.value); after?.(); changed(); } });
+}
+function textInput(obj, key, attrs = {}, after) {
+  const el = h('input', { type: 'text', value: obj[key] ?? '', ...attrs, oninput: (e) => { obj[key] = e.target.value; after?.(); changed(); } });
+  el.addEventListener('focus', () => { lastFocused = { el, obj, key, after }; });
+  return el;
+}
+function checkbox(obj, key, text, after) {
+  return h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: obj[key], onchange: (e) => { obj[key] = e.target.checked; after?.(); changed(); } }), text);
+}
+function selectInput(obj, key, options, after) {
+  const el = h('select', { onchange: (e) => { obj[key] = e.target.value; after?.(); changed(); } },
+    Object.entries(options).map(([v, label]) => h('option', { value: v }, label)));
+  el.value = obj[key];
+  return el;
+}
+
+function placeholderChips(on) {
+  const list = [...(PLACEHOLDERS[on] || []), ...PLACEHOLDERS.all];
+  return h('div', { class: 'ph' }, h('span', { class: 'hint', style: 'margin:0' }, 'Insert into the last text box you clicked:'),
+    list.map((p) => h('code', { title: 'Click to insert', onmousedown: (e) => e.preventDefault(), onclick: () => insertPlaceholder(p) }, p)));
+}
+function insertPlaceholder(p) {
+  if (!lastFocused || !document.body.contains(lastFocused.el)) return;
+  const { el, obj, key, after } = lastFocused;
+  const start = el.selectionStart ?? el.value.length;
+  const end = el.selectionEnd ?? start;
+  el.value = el.value.slice(0, start) + p + el.value.slice(end);
+  el.focus();
+  el.selectionStart = el.selectionEnd = start + p.length;
+  obj[key] = el.value;
+  after?.();
+  changed();
+}
+
+function renderEditor() {
+  const box = $('editor');
+  box.innerHTML = '';
+  const m = rules[selected];
+  if (!m) { box.append(h('section', {}, h('div', { class: 'empty' }, 'Pick a rule on the left, or make a new one.'))); return; }
+  const rerender = () => renderEditor();
+
+  // ── Name & enabled
+  box.append(h('section', {},
+    h('div', { class: 'row', style: 'align-items:end' },
+      h('div', {}, h('label', {}, 'Rule name'), textInput(m, 'name', { placeholder: autoName(m) })),
+      h('div', { style: 'flex:0 0 auto' }, checkbox(m, 'enabled', 'Enabled'))),
+    h('div', { class: 'buttons' },
+      h('button', { class: 'small', disabled: selected === 0, onclick: () => move(-1) }, '↑ Move up'),
+      h('button', { class: 'small', disabled: selected === rules.length - 1, onclick: () => move(1) }, '↓ Move down'),
+      h('button', { class: 'small', onclick: duplicate }, 'Duplicate'),
+      h('button', { class: 'small danger', onclick: remove }, 'Delete rule'))));
+
+  // ── WHEN
+  const when = h('section', {}, h('h2', {}, 'When'));
+  when.append(h('div', { class: 'sentence' }, 'When', selectInput(m, 'on', EVENTS, rerender)));
+
+  if (m.on === 'gift') {
+    const giftIn = h('input', { list: 'giftList', placeholder: 'Type or pick a gift, then Enter' });
+    const addGift = () => {
+      const v = giftIn.value.trim();
+      if (v && !m.gifts.some((g) => g.toLowerCase() === v.toLowerCase())) { m.gifts.push(v); changed(); rerender(); }
+      giftIn.value = '';
+    };
+    giftIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addGift(); } });
+    giftIn.addEventListener('change', () => { if (gifts.some((g) => g.name === giftIn.value)) addGift(); });
+    when.append(
+      h('label', {}, 'Which gift'),
+      h('div', { class: 'row', style: 'align-items:center' }, giftIn, h('button', { style: 'flex:0 0 auto', onclick: addGift }, 'Add')),
+      h('div', { class: 'chips' },
+        m.gifts.length ? m.gifts.map((g, i) => h('span', { class: 'chip' }, g,
+          giftCoins(g) !== undefined ? h('small', {}, `${giftCoins(g)} coin${giftCoins(g) === 1 ? '' : 's'}`) : null,
+          h('button', { title: 'Remove', onclick: () => { m.gifts.splice(i, 1); changed(); rerender(); } }, '×')))
+          : h('span', { class: 'hint', style: 'margin:0' }, 'Any gift (no gift picked). Pick gifts, or use the coin range below.')),
+      h('div', { class: 'row' },
+        h('div', {}, h('label', {}, 'Only if one gift is worth at least … coins'), numInput(m, 'minDiamonds', { min: 0, placeholder: 'no minimum' })),
+        h('div', {}, h('label', {}, '… and at most … coins'), numInput(m, 'maxDiamonds', { min: 0, placeholder: 'no maximum' }))),
+      checkbox(m, 'perGift', 'Run for every gift in a combo (5 roses = 5 times). Off: once per gift event.'));
+  }
+  if (m.on === 'like') {
+    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, 'Run once every', numInput(m, 'every', { min: 1, style: 'width:110px', placeholder: '100' }), 'likes'),
+      checkbox(m, 'perUser', 'Count each viewer\'s likes separately'),
+      h('div', { class: 'hint' }, 'Likes add up across all viewers, e.g. every 100 likes → 1 run, 250 likes → 2 runs.'));
+  }
+  if (m.on === 'comment') {
+    const matchIn = h('input', { type: 'text', value: m.match.join(', '), placeholder: '!tnt', style: 'width:220px;flex:0 1 220px',
+      oninput: (e) => { m.match = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); changed(); } });
+    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, 'and the comment',
+      selectInput(m, 'matchMode', MATCH_MODES, rerender), m.matchMode === 'any' ? null : matchIn),
+      h('div', { class: 'hint' }, m.matchMode === 'command'
+        ? 'e.g. !tnt matches “!tnt” and “!tnt please”. Text after the word is {args}. Separate several with commas.'
+        : 'Separate several with commas. Matching ignores upper/lower case.'));
+  }
+  box.append(when);
+
+  // ── THEN
+  const then = h('section', {}, h('h2', {}, m.randomOne ? 'Then do ONE of these, picked at random' : 'Then do'));
+  m.actions.forEach((a, i) => then.append(actionCard(m, a, i, rerender)));
+  if (!m.actions.length) then.append(h('div', { class: 'hint', style: 'margin:0 0 10px' }, 'No actions yet. Add one below.'));
+  then.append(h('label', {}, 'Add action'),
+    h('div', { class: 'addrow' }, Object.entries(ACTION_TYPES).map(([type, def]) =>
+      h('button', { class: 'small', onclick: () => { m.actions.push(defaultAction(type)); changed(); rerender(); } }, '+ ' + def.label))),
+    placeholderChips(m.on));
+  box.append(then);
+
+  // ── LIMITS
+  box.append(h('section', {}, h('h2', {}, 'Limits & options'),
+    h('div', { class: 'opts' },
+      h('div', {}, h('label', {}, 'Repeat the actions'), numInput(m, 'repeat', { min: 1, max: 100 })),
+      h('div', {}, h('label', {}, 'Cooldown for everyone (s)'), numInput(m, 'cooldown', { min: 0 })),
+      h('div', {}, h('label', {}, 'Cooldown per viewer (s)'), numInput(m, 'userCooldown', { min: 0 }))),
+    h('div', { class: 'opts' },
+      m.on === 'like' ? null : checkbox(m, 'oncePerUser', 'Only once per viewer'),
+      checkbox(m, 'randomOne', 'Pick ONE action at random', rerender),
+      checkbox(m, 'stop', 'Stop here (skip rules below)')),
+    h('div', { class: 'buttons' },
+      h('button', { onclick: testCurrent }, '▶ Test this rule now'),
+      h('span', { class: 'hint', id: 'testMsg', style: 'margin:0' }, 'Runs the actions in Minecraft as “Test Viewer”, even before saving.'))));
+}
+
+function actionCard(m, a, i, rerender) {
+  const def = ACTION_TYPES[a.type];
+  const preview = h('div', { class: 'preview' });
+  const updatePreview = () => {
+    try {
+      const out = compileAction(a);
+      preview.className = 'preview';
+      preview.textContent = typeof out === 'object' && !Array.isArray(out) ? `(wait ${out.wait} s)` : [out].flat().map((c) => '/' + c).join('\n');
+    } catch (e) { preview.className = 'preview bad'; preview.textContent = e.message; }
+  };
+  const typeSel = h('select', { onchange: (e) => { m.actions[i] = { ...defaultAction(e.target.value) }; changed(); rerender(); } },
+    Object.entries(ACTION_TYPES).map(([t, d]) => h('option', { value: t }, d.label)));
+  typeSel.value = a.type;
+
+  const fields = h('div', { class: 'fields' });
+  for (const f of def.fields) {
+    if (f.showIf && Object.entries(f.showIf).some(([k, v]) => a[k] !== v)) continue;
+    let input;
+    if (a[f.key] === undefined) a[f.key] = f.default;
+    if (f.type === 'number') input = numInput(a, f.key, { min: f.min, max: f.max, step: f.step }, updatePreview);
+    else if (f.type === 'select') input = selectInput(a, f.key, f.options, () => { updatePreview(); if (def.fields.some((x) => x.showIf)) rerender(); });
+    else if (f.type === 'bool') { fields.append(h('div', {}, checkbox(a, f.key, f.label, updatePreview))); continue; }
+    else if (f.type === 'textarea') {
+      input = h('textarea', { rows: 3, oninput: (e) => { a[f.key] = e.target.value; updatePreview(); changed(); } });
+      input.value = a[f.key] ?? '';
+      input.addEventListener('focus', () => { lastFocused = { el: input, obj: a, key: f.key, after: updatePreview }; });
+    } else input = textInput(a, f.key, { list: f.list, placeholder: f.placeholder }, updatePreview);
+    fields.append(h('div', { class: f.type === 'textarea' || (f.type === 'text' && !f.list && a.type === 'message') ? 'wide' : '' }, h('label', {}, f.label), input));
+  }
+  updatePreview();
+  return h('div', { class: 'action' },
+    h('div', { class: 'head' }, h('span', { class: 'num' }, `${i + 1}.`), typeSel, h('span', { class: 'spacer' }),
+      h('button', { class: 'small', title: 'Move up', disabled: i === 0, onclick: () => { [m.actions[i - 1], m.actions[i]] = [m.actions[i], m.actions[i - 1]]; changed(); rerender(); } }, '↑'),
+      h('button', { class: 'small', title: 'Move down', disabled: i === m.actions.length - 1, onclick: () => { [m.actions[i + 1], m.actions[i]] = [m.actions[i], m.actions[i + 1]]; changed(); rerender(); } }, '↓'),
+      h('button', { class: 'small', title: 'Copy', onclick: () => { m.actions.splice(i + 1, 0, structuredClone(a)); changed(); rerender(); } }, '⧉'),
+      h('button', { class: 'small danger', title: 'Remove', onclick: () => { m.actions.splice(i, 1); changed(); rerender(); } }, '✕')),
+    fields, preview);
+}
+
+function move(d) {
+  const j = selected + d;
+  [rules[selected], rules[j]] = [rules[j], rules[selected]];
+  selected = j;
+  changed(); renderEditor();
+}
+function duplicate() {
+  const copy = structuredClone(rules[selected]);
+  copy.name = (copy.name || autoName(copy)) + ' (copy)';
+  rules.splice(selected + 1, 0, copy);
+  changed(); select(selected + 1);
+}
+function remove() {
+  const m = rules[selected];
+  if (!confirm(`Delete the rule “${m.name || autoName(m)}”? (Nothing changes until you save.)`)) return;
+  rules.splice(selected, 1);
+  changed(); select(Math.min(selected, rules.length - 1));
+}
+$('addRule').onclick = () => {
+  rules.push(toModel({ on: 'gift', gift: 'Rose', actions: [defaultAction('spawn')] }));
+  changed(); select(rules.length - 1);
+};
+
+async function testCurrent() {
+  const r = await post('/api/test-rule-def', { rule: toRaw(rules[selected]) });
+  const el = $('testMsg');
+  el.style.color = r.error ? 'var(--err)' : 'var(--accent)';
+  el.textContent = r.error ? r.error : 'Sent! See the result in the Live tab log.';
+}
+
+$('saveBtn').onclick = async () => {
+  const r = await post('/api/rules', { rules: rules.map(toRaw) });
+  if (r.error || r.ok === false) { setMsg(`Not saved: ${r.error}`, 'bad'); return; }
+  savedJson = JSON.stringify(rules.map(toRaw));
+  dirty = false;
+  setMsg(`Saved ${rules.length} rule${rules.length === 1 ? '' : 's'}. They are live now.`);
+  refresh();
+};
+$('discardBtn').onclick = () => { if (confirm('Throw away your unsaved changes?')) loadRules(); };
+window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 refresh();
 setInterval(refresh, 2000);
+loadGifts();
+if (location.hash === '#editor') showTab('editor');
 </script>
 </body>
 </html>

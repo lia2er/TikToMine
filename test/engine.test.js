@@ -129,7 +129,7 @@ test('commands wait in the queue while RCON is down', async () => {
 
 test('invalid rules give readable errors', () => {
   assert.throws(() => normalizeConfig({ rules: [{ on: 'gifts', commands: ['x'] }] }), /"on" must be one of/);
-  assert.throws(() => normalizeConfig({ rules: [{ on: 'gift' }] }), /at least one entry/);
+  assert.throws(() => normalizeConfig({ rules: [{ on: 'gift' }] }), /at least one/);
   assert.throws(() => normalizeConfig({ rules: [{ on: 'comment', match: '(', matchMode: 'regex', commands: ['x'] }] }), /invalid regex/);
   assert.equal(normalizeConfig({ tiktok: { username: 'https://www.tiktok.com/@someone/live' } }).tiktok.username, 'someone');
 });
