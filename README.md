@@ -62,7 +62,8 @@ If it doesn't offer RCON, this tool can't reach that server.
 
 ### 2a. Linux: the AppImage (easiest)
 
-Download `TikTok-Minecraft-Bridge-<version>-x86_64.AppImage` (or `-aarch64` for 64-bit ARM such as a
+Download `TikTok-Minecraft-Bridge-<version>-x86_64.AppImage` from the
+[latest release](https://github.com/lia2er/TikToMine/releases/latest) (or `-aarch64` for 64-bit ARM such as a
 Raspberry Pi 4/5), put it in its own folder, and make it executable:
 
 ```bash
@@ -371,6 +372,23 @@ this uses an unofficial connection, the open-source
 | A gift has no picture in the preview | It's saved the first time someone sends that gift while you're live, or upload one in the Preview tab |
 | The dashboard looks old (e.g. no Rule editor tab) | An older copy is still running. Version 1.1.0 and newer close it automatically when started; otherwise press **Quit** in the old dashboard (or end the `tiktok-mc-bridge` process) and start the new one. The version is shown next to the title. |
 | Too much happening at once | Lower `queue.maxRepeat`, add `cooldown`, or press Pause / Clear queue |
+
+## Versions and releases
+
+Versions follow [Semantic Versioning](https://semver.org) and are listed in
+[CHANGELOG.md](CHANGELOG.md). The version is shown next to the dashboard title, and
+`--version` prints it. Each version is a git tag `vX.Y.Z` with a
+[GitHub Release](https://github.com/lia2er/TikToMine/releases) that has the AppImage attached.
+
+Making a release:
+
+1. `npm version <patch|minor|major> --no-git-tag-version` (updates `package.json` and
+   `package-lock.json`), and add the version to `CHANGELOG.md`.
+2. `npm test`, then `npm run build:appimage` (and `./packaging/build-appimage.sh aarch64`
+   for ARM). Files go to `dist/`. Write checksums: `cd dist && sha256sum *.AppImage > SHA256SUMS.txt`.
+3. Merge to `main`, then on GitHub: **Releases → Draft a new release**, create the tag
+   `vX.Y.Z` on `main`, paste the changelog entry, attach the AppImages and `SHA256SUMS.txt`,
+   and publish.
 
 ## Development
 
