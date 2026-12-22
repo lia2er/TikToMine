@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the bundled Node.js with the bridge. Arguments are passed through (e.g. --offline).
+# The AppImage runtime sets $APPDIR; fall back to this script's folder when run from an extracted AppDir.
+HERE="${APPDIR:-$(dirname "$(readlink -f "$0")")}"
+exec "$HERE/usr/bin/node" "$HERE/usr/lib/tiktok-mc-bridge/src/index.js" "$@"

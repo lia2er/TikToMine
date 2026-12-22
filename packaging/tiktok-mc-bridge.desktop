@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TikTok Minecraft Bridge
+GenericName=TikTok LIVE to Minecraft
+Comment=Turn TikTok LIVE gifts, comments and likes into Minecraft commands
+Exec=tiktok-mc-bridge
+Icon=tiktok-mc-bridge
+Terminal=false
+Categories=Game;Utility;
+Keywords=tiktok;minecraft;rcon;stream;live;

@@ -1,0 +1,230 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  tiktok-mc-bridge config
+#  Saving this file reloads it automatically while the bridge is running.
+# ─────────────────────────────────────────────────────────────────────────────
+
+tiktok:
+  # Your TikTok @handle (without @). You must be LIVE for the bridge to connect;
+  # until then it keeps retrying.
+  username: "your_tiktok_name"
+  # Optional. Leave empty to use the free, rate-limited sign server.
+  # A key from eulerstream.com raises the limits if connecting starts failing.
+  apiKey: ""
+  # How often to retry when you are not live or the connection drops.
+  reconnectSeconds: 30
+  # Gift streaks (holding the Rose button etc.):
+  #   live = run commands as each gift in the streak arrives (feels instant)
+  #   end  = run once when the streak finishes, with the full count
+  streakMode: live
+
+# Minecraft RCON. In server.properties set:
+#   enable-rcon=true
+#   rcon.port=25575
+#   rcon.password=<a long random password>
+# then restart the server.
+rcon:
+  host: 127.0.0.1
+  port: 25575
+  password: "change-me"
+
+# Your Minecraft name. Available in commands as {player}.
+player: "YourMinecraftName"
+
+queue:
+  commandsPerSecond: 20   # how fast commands are sent to the server
+  maxQueue: 1000          # oldest waiting commands are dropped past this
+  maxRepeat: 100          # cap for one trigger (e.g. 500 roses = 100 zombies, not 500)
+
+dashboard:
+  enabled: true
+  host: 127.0.0.1         # keep 127.0.0.1 unless you know you need otherwise
+  port: 8787              # open http://127.0.0.1:8787 in your browser
+
+# Pictures for the dashboard's Preview tab come from your own Minecraft installation
+# (official launcher or Prism Launcher), found automatically. Only set this if yours
+# is somewhere else, e.g. "C:/Games/MC/versions/1.21.11/1.21.11.jar".
+textures:
+  jar: ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  RULES
+#
+#  Easiest: edit these in the dashboard's "Rule editor" tab (http://127.0.0.1:8787).
+#
+#  PROFILES: the rules below are the "Default" profile. Other profiles (made in the
+#  dashboard's profile menu) are saved in the "profiles" folder next to this file,
+#  one .yml file each. The settings above are shared by all profiles.
+#  It writes this section for you. If you prefer editing by hand:
+#
+#  Every rule has:
+#    on:       gift | comment | like | follow | share | join | subscribe | connected
+#    actions:  what to do, in order. Types and their settings:
+#                spawn   mob, amount, nameTag, distance, nbt
+#                give    item, amount
+#                effect  effect, seconds, level
+#                tnt     amount, fuse (s), height
+#                lightning  amount, distance
+#                message style (chat|title|subtitle|actionbar), text, subtext, color
+#                sound   sound, volume, pitch
+#                weather weather (clear|rain|thunder), seconds
+#                time    time (day|noon|night|midnight)
+#                wait    seconds
+#                command command (any Minecraft commands, one per line, no /)
+#    commands: (optional) raw Minecraft commands, run after the actions. Entries:
+#                - "a command"   - wait: 2   - ["cmd 1", "cmd 2"] (a group)
+#
+#  Optional for every rule:
+#    name, enabled (true/false), repeat (run N times), randomOne (pick ONE action
+#    at random), cooldown (seconds, whole rule), userCooldown (seconds, per viewer),
+#    oncePerUser (default true for follow/join), stop (don't check later rules)
+#
+#  gift:     gift: Rose  or  gift: [Rose, TikTok]  or a gift id; leave out for any gift
+#            minDiamonds / maxDiamonds: coin value of ONE gift
+#            perGift: true (default) runs once per gift: 5 roses = 5 runs
+#  comment:  match: "!tnt"  (or a list)
+#            matchMode: command (default: first word), exact, contains, regex, any
+#  like:     every: 100   run once per 100 likes (all viewers together)
+#            perUser: true  count likes per viewer instead
+#
+#  Placeholders, usable in any text (viewer text is cleaned so it can't break out of quotes):
+#    {player} {user} {nickname} {safeUser} {userId}
+#    {giftName} {giftId} {count} {diamonds} {totalDiamonds}
+#    {comment} {args} {arg1} {arg2} {arg3}       (args = text after the !command)
+#    {likes} {totalLikes} {subMonth} {i} {times}
+#    {random:1-10}  {randomOf:zombie|skeleton|spider}
+#
+#  Built-in actions use current Java Edition syntax (1.21.5 and newer). On older
+#  servers use "command" actions with your version's syntax.
+# ─────────────────────────────────────────────────────────────────────────────
+
+rules:
+  # Shown for every gift. No "stop", so the gift-specific rules below still run.
+  - name: Thank gifters
+    on: gift
+    perGift: false
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"🎁 ","color":"gold"},{"text":"{nickname}","color":"aqua"},{"text":" sent {count}× {giftName}","color":"yellow"}]'
+
+  - name: Rose → zombie
+    on: gift
+    gift: Rose
+    actions:
+      - { type: spawn, mob: zombie, amount: 1, nameTag: true, distance: 3 }
+
+  - name: TikTok → diamond
+    on: gift
+    gift: TikTok
+    actions:
+      - { type: give, item: diamond, amount: 1 }
+
+  - name: Finger Heart → heal
+    on: gift
+    gift: Finger Heart
+    actions:
+      - { type: effect, effect: instant_health, seconds: 1, level: 2 }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 0.6 0.4 0.6 0 12" }
+
+  - name: Doughnut → mystery box
+    on: gift
+    gift: Doughnut
+    randomOne: true
+    actions:
+      - { type: spawn, mob: creeper, amount: 1, nameTag: true, distance: 4 }
+      - { type: spawn, mob: skeleton, amount: 2, nameTag: true, distance: 4 }
+      - { type: spawn, mob: pig, amount: 3, nameTag: true, distance: 3 }
+      - { type: give, item: golden_apple, amount: 2 }
+
+  - name: Big gift (100+ coins) → storm
+    on: gift
+    minDiamonds: 100
+    perGift: false
+    cooldown: 10
+    actions:
+      - { type: message, style: title, text: "⚡ {nickname} ⚡", color: light_purple }
+      - { type: weather, weather: thunder, seconds: 120 }
+      - { type: wait, seconds: 2 }
+      - { type: lightning, amount: 2, distance: 5 }
+
+  - name: Galaxy+ (1000+ coins) → ravager
+    on: gift
+    minDiamonds: 1000
+    actions:
+      - { type: spawn, mob: ravager, amount: 1, nameTag: true, distance: 6 }
+
+  # Chat commands
+  - name: "!tnt"
+    on: comment
+    match: "!tnt"
+    userCooldown: 30
+    actions:
+      - { type: tnt, amount: 1, fuse: 3, height: 4 }
+      - { type: message, style: chat, text: "💣 {nickname} dropped TNT!", color: red }
+
+  - name: "!say"
+    on: comment
+    match: ["!say", "!msg"]
+    userCooldown: 10
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"[TikTok] {nickname}: ","color":"aqua"},{"text":"{args}","color":"white"}]'
+
+  - name: "!day"
+    on: comment
+    match: "!day"
+    cooldown: 60
+    actions:
+      - { type: time, time: day }
+
+  - name: "!night"
+    on: comment
+    match: "!night"
+    cooldown: 60
+    actions:
+      - { type: time, time: midnight }
+
+  # Likes
+  - name: Every 100 likes → chicken
+    on: like
+    every: 100
+    actions:
+      - { type: spawn, mob: chicken, amount: 1, nameTag: false, distance: 2 }
+
+  - name: Every 1000 likes → speed
+    on: like
+    every: 1000
+    actions:
+      - { type: effect, effect: speed, seconds: 30, level: 2 }
+      - { type: message, style: actionbar, text: "❤ {totalLikes} likes!", color: red }
+
+  # Social
+  - name: Follow → hearts
+    on: follow
+    actions:
+      - { type: message, style: chat, text: "➕ {nickname} followed!", color: green }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 1 0.5 1 0 20" }
+      - { type: sound, sound: entity.player.levelup, volume: 1, pitch: 1 }
+
+  - name: Share → bread
+    on: share
+    userCooldown: 60
+    actions:
+      - { type: give, item: bread, amount: 3 }
+      - { type: message, style: chat, text: "↗ {nickname} shared the stream", color: green }
+
+  - name: Subscriber → totem
+    on: subscribe
+    actions:
+      - { type: give, item: totem_of_undying, amount: 1 }
+      - { type: message, style: title, text: "⭐ {nickname} subscribed!", color: gold }
+
+  - name: Viewer joined
+    on: join
+    enabled: false   # joins are very frequent; turn on if you want them
+    actions:
+      - { type: message, style: actionbar, text: "👋 {nickname} joined", color: gray }
+
+  - name: Bridge connected
+    on: connected
+    actions:
+      - { type: message, style: chat, text: "✔ TikTok LIVE connected", color: green }

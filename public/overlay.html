@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Rules overlay · tiktok-mc-bridge</title>
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script type="module">
+// Add this page to OBS as a Browser Source. Settings come from the address, e.g.
+// /overlay?width=900&columns=2&title=Gift%20rewards&scale=1&bg=transparent&coins=1
+import { buildCards, drawPreview, DEFAULT_OPTIONS } from './preview.js';
+
+const q = new URLSearchParams(location.search);
+const bool = (k, d) => (q.has(k) ? !['0', 'false', 'no', ''].includes(q.get(k)) : d);
+const options = {
+  width: Number(q.get('width')) || DEFAULT_OPTIONS.width,
+  columns: Number(q.get('columns')) || DEFAULT_OPTIONS.columns,
+  scale: Number(q.get('scale')) || DEFAULT_OPTIONS.scale,
+  background: q.get('bg') === 'dark' ? 'dark' : 'transparent',
+  title: q.get('title') || '',
+  showCoins: bool('coins', true),
+  showNames: bool('names', false),
+  showMinor: bool('minor', false),
+  cardOpacity: q.has('opacity') ? Number(q.get('opacity')) : DEFAULT_OPTIONS.cardOpacity,
+};
+const only = q.get('on') ? q.get('on').split(',') : null; // e.g. on=gift,like
+
+const canvas = document.getElementById('c');
+let busy = false;
+let again = false;
+async function render() {
+  if (busy) { again = true; return; }
+  busy = true;
+  try {
+    const data = await (await fetch('/api/preview-data', { cache: 'no-store' })).json();
+    const rules = only ? data.rules.filter((r) => only.includes(r.on)) : data.rules;
+    const cards = buildCards(rules, { gifts: data.gifts, giftImages: data.giftImages, showMinor: options.showMinor });
+    await drawPreview(canvas, cards, options, { pixelRatio: window.devicePixelRatio || 1 });
+  } catch { /* bridge not running: keep the last picture */ }
+  busy = false;
+  if (again) { again = false; render(); }
+}
+
+render();
+// Redraw when rules are saved or the profile changes; reconnects by itself.
+function listen() {
+  const es = new EventSource('/api/events');
+  es.addEventListener('rules', render);
+  es.addEventListener('status', (e) => {
+    const p = JSON.parse(e.data).profile;
+    if (p !== listen.profile) { listen.profile = p; render(); }
+  });
+}
+listen();
+// Gift pictures that arrive while live get picked up too.
+setInterval(render, 60_000);
+</script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+node_modules/
+config.yml
+*.log
+build/
+dist/
+cache/
+profiles/
+*.bak
+*.deleted

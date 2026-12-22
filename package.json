@@ -1,0 +1,20 @@
+{
+  "name": "tiktok-mc-bridge",
+  "version": "1.0.0",
+  "description": "Turn TikTok LIVE gifts, comments, likes, follows and shares into Minecraft commands over RCON. Works with any Minecraft server version that has RCON (vanilla, Paper, Spigot, Purpur, Fabric, NeoForge, Forge).",
+  "type": "module",
+  "main": "src/index.js",
+  "bin": { "tiktok-mc-bridge": "src/index.js" },
+  "scripts": {
+    "start": "node src/index.js",
+    "simulate": "node src/index.js --offline",
+    "build:appimage": "bash packaging/build-appimage.sh",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "dependencies": {
+    "tiktok-live-connector": "^2.6.0",
+    "yaml": "^2.6.0"
+  }
+}
