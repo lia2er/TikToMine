@@ -2,6 +2,8 @@
 // tiktok-mc-bridge: TikTok LIVE -> Minecraft (RCON)
 
 import fs from 'node:fs';
+import http from 'node:http';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -21,6 +23,7 @@ import { Textures } from './textures.js';
 import { GiftImages, giftSlug } from './giftimages.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
+const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '?'; } })();
 /** The built-in profile is "Default" in files and shown in the user's language. */
 const shownProfile = (name) => (isDefaultProfile(name) ? tr('profile.default') : name);
 
@@ -51,6 +54,57 @@ function openInBrowser(url) {
   } catch { /* no browser opener available */ }
 }
 
+/* ── Another copy already running ──────────────────────────────────────────────
+   Started by double-click, the bridge has no window, so an older copy can easily still be
+   running. If it holds the dashboard port, the browser would keep showing the old copy and
+   both would send every gift to Minecraft. So the newest copy asks the old one to quit and
+   takes over; if the port belongs to some other program, it stops with a clear message. */
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function portFree(host, port) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.once('error', () => resolve(false));
+    probe.once('listening', () => probe.close(() => resolve(true)));
+    probe.listen(port, host);
+  });
+}
+
+/** Talks to whatever answers on the dashboard port (plain http, never through a proxy). */
+function askLocal(host, port, method, pathName) {
+  const target = ['0.0.0.0', '::', ''].includes(String(host)) ? '127.0.0.1' : host;
+  return new Promise((resolve) => {
+    const req = http.request({ host: target, port, method, path: pathName, timeout: 2000, headers: { 'content-type': 'application/json' } }, (res) => {
+      let body = '';
+      res.setEncoding('utf8');
+      res.on('data', (d) => { body += d; if (body.length > 1e6) req.destroy(); });
+      res.on('end', () => { try { resolve({ status: res.statusCode, json: JSON.parse(body) }); } catch { resolve({ status: res.statusCode }); } });
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => resolve(null));
+    req.end(method === 'POST' ? '{}' : undefined);
+  });
+}
+
+async function takeOverDashboardPort({ host, port }) {
+  if (await portFree(host, port)) return;
+  const other = await askLocal(host, port, 'GET', '/api/state');
+  const isBridge = other?.status === 200 && other.json && 'rcon' in other.json && 'queue' in other.json;
+  if (isBridge) {
+    print('warn', tr('start.replacing', { version: other.json.version || tr('start.olderVersion'), port }));
+    await askLocal(host, port, 'POST', '/api/quit');
+    for (let i = 0; i < 60; i++) {
+      await sleep(100);
+      if (await portFree(host, port)) { print('ok', tr('start.replaced')); return; }
+    }
+  }
+  const msg = isBridge ? tr('start.oldWontQuit', { port }) : tr('dash.portBusy', { port });
+  print('error', msg);
+  notifyDesktop(tr('start.failedTitle'), msg);
+  process.exit(1);
+}
+
 function notifyDesktop(title, body) {
   if (INTERACTIVE || process.platform !== 'linux') return;
   try { spawn('notify-send', [title, body], { stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
@@ -66,6 +120,7 @@ function parseArgs(argv) {
     else if (a === '--lang' || a === '-l') args.lang = normalizeLanguage(argv[++i]) || undefined;
     else if (a === '--no-dashboard') args.dashboard = false;
     else if (a === '--help' || a === '-h') args.help = true;
+    else if (a === '--version' || a === '-v') args.version = true;
   }
   return args;
 }
@@ -92,6 +147,10 @@ setLanguage(pickLanguage(args.config));
 
 if (args.help) {
   console.log(tr('cli.help'));
+  process.exit(0);
+}
+if (args.version) {
+  console.log(`tiktok-mc-bridge ${VERSION}`);
   process.exit(0);
 }
 
@@ -178,6 +237,7 @@ function state() {
     paused: engine.paused,
     rules: config.rules.map((r, index) => ({ index, name: r.name, on: r.on, enabled: r.enabled, summary: summarize(r) })),
     configFile: args.config,
+    version: VERSION,
     profile: config.profile,
     profileFile: config.profileFile,
     language: getLanguage(),
@@ -462,7 +522,7 @@ const app = {
   quit: () => shutdown(),
 };
 
-print('ok', tr('start.started'));
+print('ok', tr('start.started', { version: VERSION }));
 print('info', tr('start.language'));
 print('info', tr('start.config', { file: args.config }));
 print('info', tr('start.profile', { name: shownProfile(config.profile), n: config.rules.length }));
@@ -472,6 +532,7 @@ if (firstRun) {
   engine.log('warn', tr('start.firstRun', { file: args.config }));
   engine.log('warn', tr('start.firstRunHelp'));
 }
+if (args.dashboard && config.dashboard.enabled) await takeOverDashboardPort(config.dashboard);
 rcon.start();
 if (args.offline) engine.log('warn', tr('start.offline'));
 else tiktok.start();
