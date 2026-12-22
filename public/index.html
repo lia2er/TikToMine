@@ -46,6 +46,25 @@
   button.danger { color: var(--err); }
   button.small { padding: 3px 8px; font-size: 12px; }
   button:disabled { opacity: .45; cursor: default; }
+  dialog.wide { width: min(880px, 95vw); }
+  .gp-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+  .gp-head input { flex: 1; }
+  .gp-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; }
+  .gp-filters { display: flex; gap: 6px; flex-wrap: wrap; }
+  .gp-filters button { padding: 4px 10px; font-size: 12.5px; border-radius: 999px; }
+  .gp-filters button.on { background: var(--accent); color: #0b1410; border-color: var(--accent); }
+  .gp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; max-height: min(56vh, 520px); overflow-y: auto; padding: 2px; }
+  .gp-tile { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 6px 8px; background: var(--panel2); border: 1px solid transparent; border-radius: 10px; cursor: pointer; text-align: center; }
+  .gp-tile:hover { border-color: var(--line); background: var(--panel3); }
+  .gp-tile.sel { border-color: var(--accent); background: rgba(79,209,165,.12); }
+  .gp-tile.sel::after { content: '✓'; position: absolute; top: 5px; right: 7px; color: var(--accent); font-weight: 800; }
+  .gp-tile .pic { width: 52px; height: 52px; display: grid; place-items: center; }
+  .gp-tile .pic img { max-width: 52px; max-height: 52px; }
+  .gp-tile .ph { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 19px; color: #fff; }
+  .gp-tile .nm { font-size: 12.5px; line-height: 1.25; max-height: 2.5em; overflow: hidden; word-break: break-word; }
+  .gp-tile .cn { font-size: 12px; color: #f5c55a; font-weight: 700; }
+  .gp-empty { grid-column: 1 / -1; padding: 24px; text-align: center; color: var(--muted); }
+  .chip img { width: 18px; height: 18px; margin: -2px 0; }
   .buttons { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; align-items: center; }
   .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a3140; color: var(--info); text-transform: uppercase; white-space: nowrap; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
@@ -187,7 +206,7 @@
       </div>
       <div id="fGift">
         <div class="row">
-          <div><label for="simGift" data-i18n="sim.giftName">Gift name</label><input id="simGift" list="giftList" value="Rose"></div>
+          <div><label for="simGift" data-i18n="sim.giftName">Gift name</label><div class="row" style="gap:6px"><input id="simGift" list="giftList" value="Rose"><button id="simPick" style="flex:0 0 auto" data-i18n-title="sim.chooseGift" data-i18n-aria="sim.chooseGift">🎁</button></div></div>
           <div style="flex:.45"><label for="simCount" data-i18n="sim.count">Count</label><input id="simCount" type="number" min="1" value="1"></div>
           <div style="flex:.55"><label for="simDiamonds" data-i18n="sim.coinsEach">Coins each</label><input id="simDiamonds" type="number" min="0" placeholder="auto" data-i18n-ph="sim.auto"></div>
         </div>
@@ -301,6 +320,24 @@
   </div>
 </main>
 
+<dialog id="giftDlg" class="wide">
+  <div class="gp-head">
+    <h3 id="gpTitle" style="margin:0"></h3>
+    <input id="gpSearch" type="search" autocomplete="off" data-i18n-ph="gp.search" data-i18n-aria="gp.search">
+  </div>
+  <div class="gp-bar">
+    <div class="gp-filters" id="gpFilters"></div>
+    <select id="gpSort" class="lang" data-i18n-aria="gp.sort"></select>
+  </div>
+  <div class="hint" id="gpSource" style="margin:0 0 8px"></div>
+  <div class="gp-grid" id="gpGrid"></div>
+  <div class="buttons" style="justify-content:flex-end">
+    <span class="hint" id="gpCount" style="margin:0 auto 0 0"></span>
+    <button id="gpCancel" data-i18n="gp.cancel">Cancel</button>
+    <button id="gpDone" class="primary" data-i18n="gp.done">Done</button>
+  </div>
+</dialog>
+
 <dialog id="profilesDlg">
   <h3 data-i18n="prof.title">Profiles</h3>
   <div class="hint" style="margin:0 0 10px" data-i18n="prof.hint">Each profile is its own set of rules. Your TikTok and Minecraft server settings are shared by all profiles.</div>
@@ -392,12 +429,90 @@ const fillList = (id, values, labelOf) => { const dl = $(id); dl.innerHTML = '';
 fillList('sounds', SOUNDS);
 
 let gifts = [];
+let giftSource = { source: 'builtin', savedAt: null };
 async function loadGifts() {
   try {
-    gifts = (await fetch('/api/gifts').then((r) => r.json())).gifts;
+    const r = await fetch('/api/gifts').then((x) => x.json());
+    gifts = r.gifts;
+    giftSource = { source: r.source, savedAt: r.savedAt };
     fillList('giftList', gifts, (g) => t('coins.n', { n: g.diamonds }));
+    if ($('giftDlg').open) renderGiftPicker();
   } catch { /* offline */ }
 }
+
+/* ═════════════ Gift picker ═════════════ */
+const GIFT_TIERS = { all: () => true, one: (d) => d <= 1, low: (d) => d > 1 && d < 100, mid: (d) => d >= 100 && d < 1000, high: (d) => d >= 1000 };
+const tierColor = (d) => (d <= 1 ? '#fe2c55' : d < 100 ? '#f08a24' : d < 1000 ? '#9b5cf6' : '#e0a400');
+const picker = { selected: [], single: false, onDone: null, tier: 'all' };
+
+/** A gift's picture: saved copy, else TikTok's address (needs internet), else a coloured letter. */
+function giftPicture(name, small) {
+  const g = typeof name === 'string' ? gifts.find((x) => x.name.toLowerCase() === name.toLowerCase()) : name;
+  const label = typeof name === 'string' ? name : name.name;
+  const letter = () => h('span', { class: 'ph', style: `background:${tierColor(g?.diamonds ?? 1)}${small ? ';width:18px;height:18px;font-size:11px' : ''}` }, label.trim().charAt(0).toUpperCase() || '?');
+  const src = g?.picture ? `/gift-image/${giftSlug(label)}` : g?.image;
+  if (!src) return small ? (g ? letter() : null) : letter();
+  const img = h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+  img.onerror = () => img.replaceWith(letter());
+  return img;
+}
+
+function openGiftPicker({ selected = [], single = false, onDone }) {
+  Object.assign(picker, { selected: [...selected], single, onDone, tier: 'all' });
+  $('gpTitle').textContent = t(single ? 'gp.titleOne' : 'gp.title');
+  $('gpSearch').value = '';
+  $('gpDone').hidden = single;
+  renderGiftPicker();
+  $('giftDlg').showModal();
+  $('gpSearch').focus();
+}
+
+function pickerChoose(name) {
+  if (picker.single) { $('giftDlg').close(); picker.onDone?.([name]); return; }
+  const i = picker.selected.findIndex((n) => n.toLowerCase() === name.toLowerCase());
+  if (i >= 0) picker.selected.splice(i, 1); else picker.selected.push(name);
+  renderGiftPicker();
+}
+
+function renderGiftPicker() {
+  const q = $('gpSearch').value.trim().toLowerCase();
+  $('gpFilters').replaceChildren(...Object.keys(GIFT_TIERS).map((k) =>
+    h('button', { class: picker.tier === k ? 'on' : '', onclick: () => { picker.tier = k; renderGiftPicker(); } }, t(`gp.tier.${k}`))));
+  const sortSel = $('gpSort');
+  const sort = sortSel.value || 'coins';
+  sortSel.replaceChildren(...['coins', 'coinsDesc', 'name'].map((k) => new Option(t(`gp.sort.${k}`), k, false, k === sort)));
+  const src = giftSource.source;
+  $('gpSource').textContent = src === 'live' ? t('gp.src.live', { n: gifts.length })
+    : src === 'saved' ? t('gp.src.saved', { n: gifts.length, date: new Date(giftSource.savedAt).toLocaleDateString(t.lang === 'uk' ? 'uk-UA' : 'en-US') })
+      : t('gp.src.builtin');
+  let list = gifts.filter((g) => GIFT_TIERS[picker.tier](g.diamonds) && (!q || g.name.toLowerCase().includes(q)));
+  if (sort === 'coinsDesc') list = [...list].sort((a, b) => b.diamonds - a.diamonds || a.name.localeCompare(b.name));
+  else if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
+  const isSel = (n) => picker.selected.some((s) => s.toLowerCase() === n.toLowerCase());
+  const tiles = list.map((g) => h('button', {
+    class: `gp-tile${isSel(g.name) ? ' sel' : ''}`, title: `${g.name} · ${t('coins.n', { n: g.diamonds })}`, onclick: () => pickerChoose(g.name),
+  }, h('span', { class: 'pic' }, giftPicture(g)), h('span', { class: 'nm' }, g.name), h('span', { class: 'cn' }, `🪙 ${fmt(g.diamonds)}`)));
+  // Gift names differ by region: allow any name that isn't in the list.
+  const typed = $('gpSearch').value.trim();
+  const custom = typed && !gifts.some((g) => g.name.toLowerCase() === typed.toLowerCase())
+    ? h('div', { class: 'gp-empty' }, list.length ? '' : t('gp.none'), ' ',
+      h('button', { onclick: () => { pickerChoose(typed); if (!picker.single) $('gpSearch').value = ''; renderGiftPicker(); } }, t('gp.useCustom', { name: typed })))
+    : (!list.length ? h('div', { class: 'gp-empty' }, t('gp.none')) : null);
+  $('gpGrid').replaceChildren(...tiles, ...(custom ? [custom] : []));
+  const extra = picker.selected.filter((n) => !gifts.some((g) => g.name.toLowerCase() === n.toLowerCase()));
+  $('gpCount').textContent = picker.single ? '' : t('gp.selected', { n: picker.selected.length }) + (extra.length ? ` (${extra.join(', ')})` : '');
+}
+$('gpSearch').addEventListener('input', renderGiftPicker);
+$('gpSearch').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const first = $('gpGrid').querySelector('.gp-tile');
+  if (first) first.click();
+});
+$('gpSort').onchange = renderGiftPicker;
+$('gpCancel').onclick = () => $('giftDlg').close();
+$('gpDone').onclick = () => { $('giftDlg').close(); picker.onDone?.([...picker.selected]); };
+$('simPick').onclick = () => openGiftPicker({ single: true, onDone: ([name]) => { $('simGift').value = name; $('simDiamonds').value = ''; } });
 const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
 
 /* ═════════════ Tabs ═════════════ */
@@ -746,9 +861,11 @@ function renderEditor() {
     giftIn.addEventListener('change', () => { if (gifts.some((g) => g.name === giftIn.value)) addGift(); });
     when.append(
       h('label', {}, t('ed.whichGift')),
-      h('div', { class: 'row', style: 'align-items:center' }, giftIn, h('button', { style: 'flex:0 0 auto', onclick: addGift }, t('ed.add'))),
+      h('div', { class: 'row', style: 'align-items:center' },
+        h('button', { class: 'primary', style: 'flex:0 0 auto', onclick: () => openGiftPicker({ selected: m.gifts, onDone: (names) => { m.gifts = names; changed(); rerender(); } }) }, t('ed.chooseGifts')),
+        giftIn, h('button', { style: 'flex:0 0 auto', onclick: addGift }, t('ed.add'))),
       h('div', { class: 'chips' },
-        m.gifts.length ? m.gifts.map((g, i) => h('span', { class: 'chip' }, g,
+        m.gifts.length ? m.gifts.map((g, i) => h('span', { class: 'chip' }, giftPicture(g, true), g,
           giftCoins(g) !== undefined ? h('small', {}, t('coins.n', { n: giftCoins(g) })) : null,
           h('button', { title: t('ed.remove'), onclick: () => { m.gifts.splice(i, 1); changed(); rerender(); } }, '×')))
           : h('span', { class: 'hint', style: 'margin:0' }, t('ed.anyGiftHint'))),
@@ -1116,6 +1233,7 @@ $('langSel').onchange = async (e) => {
   useLanguage(r.language);
 };
 es.addEventListener('language', (ev) => useLanguage(JSON.parse(ev.data).language));
+es.addEventListener('gifts', () => loadGifts());
 
 // Start in the bridge's language (config.yml "language", or the computer's language).
 try {

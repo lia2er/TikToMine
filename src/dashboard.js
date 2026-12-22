@@ -80,7 +80,7 @@ export function startDashboard({ host, port }, app) {
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, app.state());
       if (req.method === 'GET' && url.pathname === '/api/profiles') return send(res, 200, app.profiles.list());
       if (req.method === 'GET' && url.pathname === '/api/rules') return send(res, 200, { rules: app.readRawRules() });
-      if (req.method === 'GET' && url.pathname === '/api/gifts') return send(res, 200, { gifts: app.allGifts() });
+      if (req.method === 'GET' && url.pathname === '/api/gifts') return send(res, 200, app.giftList());
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
         res.write(': hello\n\n');

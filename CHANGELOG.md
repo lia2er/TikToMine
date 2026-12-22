@@ -7,6 +7,17 @@ Linux AppImage attached.
 
 Українською: [нижче](#українською).
 
+## 1.2.0 — 2026-12-22
+
+### Added
+- **Gift picker**: a grid of TikTok gifts with pictures and coin prices, with search, price
+  filters and sorting. Click gifts to add them to a rule; the simulator has one too. Any name
+  can still be typed, since gift names differ by region.
+- When the bridge connects to your LIVE, your region's full gift list is saved
+  (`cache/gifts/catalog.json`), so the picker shows your real gifts when you are offline too.
+  All their pictures are downloaded in the background, for the picker and the previews.
+- A bigger built-in list of popular gifts (32, approximate prices) for before your first stream.
+
 ## 1.1.0 — 2026-12-22
 
 First published release.
@@ -40,6 +51,14 @@ please use 1.1.0 or newer.
 Версії йдуть за [семантичним версіонуванням](https://semver.org/lang/uk/): **MAJOR** — зміни,
 після яких треба правити налаштування, **MINOR** — нові можливості, **PATCH** — виправлення.
 Кожна версія — це git-тег `vX.Y.Z` і GitHub Release з AppImage для Linux.
+
+### 1.2.0 — 2026-12-22
+
+**Вибір подарунків**: сітка подарунків TikTok з картинками та цінами, з пошуком, фільтрами за
+ціною та сортуванням — клацніть подарунки, щоб додати їх у правило (є й в імітаторі). Коли міст
+під’єднується до ефіру, повний список подарунків вашого регіону зберігається, тож він доступний і
+без ефіру, а всі їхні картинки завантажуються у фоні (для вибору та прев’ю). Більший вбудований
+список популярних подарунків до першого ефіру.
 
 ### 1.1.0 — 2026-12-22
 

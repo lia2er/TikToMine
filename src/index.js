@@ -21,6 +21,7 @@ import { tr, setLanguage, getLanguage, resolveLanguage } from './messages.js';
 import { normalizeLanguage, LANGUAGES } from '../public/i18n.js';
 import { Textures } from './textures.js';
 import { GiftImages, giftSlug } from './giftimages.js';
+import { GiftCatalog, mergeGifts } from './giftcatalog.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '?'; } })();
@@ -186,6 +187,16 @@ const tiktok = new TikTokSource(config.tiktok);
 let dash = null;
 const giftImages = new GiftImages(path.join(CACHE, 'gifts'), (level, msg) => engine.log(level, msg));
 tiktok.on('giftImage', ({ name, url }) => giftImages.fetchIfMissing(name, url));
+// Your region's full gift list arrives when the bridge connects: keep it for the gift picker
+// (also when you are not live) and fetch the gifts' pictures for the picker and previews.
+const giftCatalog = new GiftCatalog(path.join(CACHE, 'gifts', 'catalog.json'));
+tiktok.on('catalog', (list) => {
+  try {
+    if (giftCatalog.save(list)) engine.log('info', tr('gifts.catalogSaved', { n: list.length }));
+  } catch (err) { engine.log('warn', tr('gifts.catalogFailed', { error: err.message })); }
+  forward('gifts', {});
+  giftImages.fetchMany(list, { onDone: (n) => { if (n) { engine.log('info', tr('gifts.picturesSaved', { n })); forward('gifts', {}); } } });
+});
 
 const forward = (kind, data) => dash?.broadcast(kind, data);
 
@@ -313,13 +324,14 @@ function testRuleObject(r) {
 }
 
 /** Gift names for the editor: built-in list + this stream's gift catalog + gifts seen so far. */
-function allGifts() {
-  const byName = new Map();
-  for (const g of [...GIFTS, ...tiktok.giftCatalog(), ...tiktok.seenGifts.values()]) {
-    if (g?.name) byName.set(g.name.toLowerCase(), { name: g.name, diamonds: Number(g.diamonds) || 0 });
-  }
-  return [...byName.values()].sort((a, b) => a.diamonds - b.diamonds || a.name.localeCompare(b.name));
+/** The gifts for the picker: live list, else the one saved from your last stream, else built-in. */
+function giftList() {
+  const res = mergeGifts({ builtin: GIFTS, saved: giftCatalog.load(), live: tiktok.giftCatalog(), seen: [...tiktok.seenGifts.values()] });
+  const pictures = new Set(giftImages.list());
+  for (const g of res.gifts) g.picture = pictures.has(giftSlug(g.name));
+  return res;
 }
+const allGifts = () => giftList().gifts;
 
 function readRawRules() {
   const file = config.profileFile;
@@ -508,6 +520,7 @@ const app = {
   readRawRules,
   saveRules,
   allGifts,
+  giftList,
   profiles,
   setLanguage: setUiLanguage,
   languages: () => LANGUAGES,

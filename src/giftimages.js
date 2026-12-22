@@ -88,6 +88,32 @@ export class GiftImages {
   }
 }
 
+/**
+ * Downloads pictures for many gifts (e.g. the whole gift list TikTok sends on connect),
+ * a few at a time, skipping ones already saved. Calls onDone(savedCount) at the end.
+ */
+GiftImages.prototype.fetchMany = function fetchMany(items, { concurrency = 3, onDone = () => {} } = {}) {
+  const todo = items.filter((g) => g?.name && /^https:\/\//.test(g.image || '') && !this.find(g.name) && !this.pending.has(giftSlug(g.name)));
+  if (!todo.length) { onDone(0); return; }
+  let saved = 0;
+  let next = 0;
+  const worker = async () => {
+    while (next < todo.length) {
+      const g = todo[next++];
+      const slug = giftSlug(g.name);
+      if (this.pending.has(slug)) continue;
+      this.pending.add(slug);
+      try {
+        const res = await fetch(g.image, { signal: AbortSignal.timeout(15000) });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        this.save(g.name, Buffer.from(await res.arrayBuffer()));
+        saved++;
+      } catch { this.failed.set(slug, Date.now()); } finally { this.pending.delete(slug); }
+    }
+  };
+  Promise.all(Array.from({ length: Math.min(concurrency, todo.length) }, worker)).then(() => onDone(saved));
+};
+
 /** First usable URL from TikTok's image objects (live events use urlList, the gift list uses url_list). */
 export function imageUrl(img) {
   const list = img?.urlList || img?.url_list || img?.mUrls || img?.urls || [];
