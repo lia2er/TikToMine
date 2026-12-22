@@ -63,7 +63,8 @@ rcon.password=довгий-випадковий-пароль
 
 ### 2a. Linux: AppImage (найпростіше)
 
-Завантажте `TikTok-Minecraft-Bridge-<версія>-x86_64.AppImage` (або `-aarch64` для 64-бітного ARM,
+Завантажте `TikTok-Minecraft-Bridge-<версія>-x86_64.AppImage` з
+[останнього випуску](https://github.com/lia2er/TikToMine/releases/latest) (або `-aarch64` для 64-бітного ARM,
 наприклад Raspberry Pi 4/5), покладіть в окрему папку і зробіть виконуваним:
 
 ```bash
@@ -371,6 +372,22 @@ TikTok, з імітатором), `--no-dashboard`, `--version`.
 | У подарунка немає картинки на прев’ю | Вона збережеться, коли хтось уперше надішле цей подарунок під час ефіру, або завантажте свою у вкладці «Прев’ю» |
 | Панель виглядає старою (напр. немає вкладки «Редактор правил») | Ще працює старіша копія. Версія 1.1.0 і новіші закривають її самі під час запуску; інакше натисніть **Вийти** у старій панелі (або завершіть процес `tiktok-mc-bridge`) і запустіть нову. Версія показана поруч із заголовком. |
 | Забагато всього одночасно | Зменште `queue.maxRepeat`, додайте `cooldown` або натисніть Пауза / Очистити чергу |
+
+## Версії та випуски
+
+Версії йдуть за [семантичним версіонуванням](https://semver.org/lang/uk/) і описані в
+[CHANGELOG.md](CHANGELOG.md). Версія показана поруч із заголовком панелі, а `--version` виводить
+її. Кожна версія — це git-тег `vX.Y.Z` і [GitHub Release](https://github.com/lia2er/TikToMine/releases)
+із доданим AppImage.
+
+Як зробити випуск:
+
+1. `npm version <patch|minor|major> --no-git-tag-version` (оновлює `package.json` і
+   `package-lock.json`) і додайте версію в `CHANGELOG.md`.
+2. `npm test`, потім `npm run build:appimage` (і `./packaging/build-appimage.sh aarch64` для
+   ARM). Файли з’являться в `dist/`. Контрольні суми: `cd dist && sha256sum *.AppImage > SHA256SUMS.txt`.
+3. Злийте в `main`, потім на GitHub: **Releases → Draft a new release**, створіть тег `vX.Y.Z`
+   на `main`, вставте запис зі змінами, додайте AppImage та `SHA256SUMS.txt` і опублікуйте.
 
 ## Розробка
 
