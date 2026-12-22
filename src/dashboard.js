@@ -81,6 +81,7 @@ export function startDashboard({ host, port }, app) {
           case '/api/reset': app.engine.resetState(); return send(res, 200, { ok: true });
           case '/api/reload': return send(res, 200, app.reload());
           case '/api/reconnect': app.reconnectTikTok(); return send(res, 200, { ok: true });
+          case '/api/quit': send(res, 200, { ok: true }); setTimeout(() => app.quit(), 100); return undefined;
           default: break;
         }
       }

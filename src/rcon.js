@@ -80,6 +80,12 @@ export class RconClient extends EventEmitter {
   _connect() {
     if (this.stopped) return;
     const { host, port, password } = this.opts;
+    if (!password) {
+      // Minecraft never enables RCON without a password; wait for the config to be filled in.
+      this.lastError = 'Set rcon.password in config.yml (same as rcon.password in server.properties)';
+      this.emit('error', new Error(this.lastError));
+      return;
+    }
     const socket = net.createConnection({ host, port });
     this.socket = socket;
     this.buffer = Buffer.alloc(0);

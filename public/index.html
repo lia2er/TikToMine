@@ -64,6 +64,7 @@
   <button id="pauseBtn">Pause</button>
   <button id="clearBtn" title="Throw away commands that are waiting to be sent">Clear queue</button>
   <button id="reloadBtn" title="config.yml also reloads automatically when you save it">Reload config</button>
+  <button id="quitBtn" title="Stop the bridge">Quit</button>
 </header>
 <main>
   <div class="col">
@@ -249,6 +250,11 @@ $('cmd').onkeydown = (e) => { if (e.key === 'Enter') runCmd(); };
 $('pauseBtn').onclick = async () => { await post('/api/pause', { paused: !paused }); refresh(); };
 $('clearBtn').onclick = async () => { await post('/api/clear'); refresh(); };
 $('reloadBtn').onclick = async () => { const r = await post('/api/reload'); if (!r.ok) alert(r.error); refresh(); };
+$('quitBtn').onclick = async () => {
+  if (!confirm('Stop the bridge? Viewers\' gifts will no longer reach Minecraft.')) return;
+  await post('/api/quit').catch(() => {});
+  document.body.innerHTML = '<p style="padding:40px;font-size:16px">The bridge has stopped. You can close this tab.</p>';
+};
 $('resetLink').onclick = async (e) => { e.preventDefault(); await post('/api/reset'); };
 
 refresh();

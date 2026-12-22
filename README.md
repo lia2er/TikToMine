@@ -51,11 +51,39 @@ If it doesn't offer RCON, this tool can't reach that server.
 *Singleplayer?* RCON is a server feature, so run a local server on your PC and join it
 (`localhost`). That's the usual setup for TikTok streams anyway.
 
-### 2. Install Node.js
+### 2a. Linux: the AppImage (easiest)
+
+Download `TikTok-Minecraft-Bridge-<version>-x86_64.AppImage` (or `-aarch64` for 64-bit ARM such as a
+Raspberry Pi 4/5), put it in its own folder, and make it executable:
+
+```bash
+chmod +x TikTok-Minecraft-Bridge-*.AppImage
+./TikTok-Minecraft-Bridge-1.0.0-x86_64.AppImage
+```
+
+or double-click it in your file manager (you may need to allow it to run as a program in the
+file's properties first). Node.js is included; nothing else to install.
+
+- It creates `config.yml` (and `tiktok-mc-bridge.log`) **in the same folder as the AppImage**.
+  If that folder isn't writable it uses `~/.config/tiktok-mc-bridge/` instead.
+- On first run it keeps running and opens the dashboard. Edit `config.yml`, save, and it
+  picks up the changes. No restart needed.
+- Started without a terminal, it opens the dashboard in your browser; stop it with the
+  dashboard's **Quit** button. From a terminal, Ctrl+C stops it. Options work the same:
+  `./TikTok-Minecraft-Bridge-*.AppImage --offline`.
+- Needs a glibc-based distro from about 2019 on (glibc 2.28+: Ubuntu 20.04+, Debian 10+,
+  Fedora 29+, RHEL/Rocky 8+, Arch, Mint…). Alpine/musl is not supported.
+- If it says FUSE is missing, it still runs (it unpacks itself first). You can install
+  `fuse3` to make it start a bit faster.
+
+To build the AppImages yourself: `npm run build:appimage` (this machine's CPU) or
+`./packaging/build-appimage.sh aarch64`. Output goes to `dist/`.
+
+### 2b. Windows, macOS, or Linux from source: install Node.js
 
 Install the **LTS** version from <https://nodejs.org> (version 20 or newer).
 
-### 3. Get the bridge and run it
+### 3. Get the bridge and run it (from source)
 
 Download/copy this folder, then:
 

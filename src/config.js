@@ -104,8 +104,11 @@ export function normalizeConfig(raw) {
   // Backwards-friendly alias: "minecraft:" instead of "rcon:"
   if (raw?.minecraft) cfg.rcon = merge(DEFAULTS.rcon, raw.minecraft);
   cfg.tiktok.username = String(cfg.tiktok.username || '').replace(/^.*tiktok\.com\/@?/, '').replace(/^@/, '').replace(/\/.*$/, '').trim();
+  // The example's placeholders count as "not set yet".
+  if (cfg.tiktok.username === 'your_tiktok_name') cfg.tiktok.username = '';
   cfg.rcon.port = Number(cfg.rcon.port);
   cfg.rcon.password = String(cfg.rcon.password ?? '');
+  if (cfg.rcon.password === 'change-me') cfg.rcon.password = '';
   if (!['live', 'end'].includes(cfg.tiktok.streakMode)) {
     throw new Error('tiktok.streakMode must be "live" or "end"');
   }

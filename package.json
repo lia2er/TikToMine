@@ -8,6 +8,7 @@
   "scripts": {
     "start": "node src/index.js",
     "simulate": "node src/index.js --offline",
+    "build:appimage": "bash packaging/build-appimage.sh",
     "test": "node --test \"test/*.test.js\""
   },
   "engines": { "node": ">=20" },

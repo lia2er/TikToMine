@@ -80,13 +80,14 @@ export class TikTokSource extends EventEmitter {
     const changed = cfg.username !== this.cfg.username || cfg.apiKey !== this.cfg.apiKey;
     this.cfg = cfg;
     this.streaks.mode = cfg.streakMode;
-    if (changed && this.state !== 'stopped') {
+    if (changed && this.active) {
       this.stop();
       this.start();
     }
   }
 
   start() {
+    this.active = true;
     if (!this.cfg.username) {
       this.state = 'stopped';
       this.lastError = 'Set tiktok.username in config.yml';

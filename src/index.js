@@ -2,7 +2,9 @@
 // tiktok-mc-bridge: TikTok LIVE -> Minecraft (RCON)
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { loadConfig } from './config.js';
 import { RconClient } from './rcon.js';
@@ -13,8 +15,40 @@ import { GIFTS } from './gifts.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Where config.yml lives by default. Inside an AppImage the app folder is read-only, so use the
+// folder the .AppImage file is in (portable, like on Windows), or ~/.config if that isn't writable.
+function defaultConfigPath() {
+  if (!process.env.APPIMAGE) return path.join(ROOT, 'config.yml');
+  const beside = path.dirname(process.env.APPIMAGE);
+  try {
+    fs.accessSync(beside, fs.constants.W_OK);
+    return path.join(beside, 'config.yml');
+  } catch {
+    const base = process.env.XDG_CONFIG_HOME || path.join(os.homedir(), '.config');
+    return path.join(base, 'tiktok-mc-bridge', 'config.yml');
+  }
+}
+
+// Started by double-click (no terminal): open the dashboard in the browser and keep a log file.
+const INTERACTIVE = Boolean(process.stdout.isTTY);
+
+function openInBrowser(url) {
+  const cmd = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
+  try {
+    // An AppImage sets library paths for its own files; don't pass them to the browser.
+    const env = { ...process.env };
+    for (const k of ['LD_LIBRARY_PATH', 'LD_PRELOAD', 'NODE_OPTIONS']) delete env[k];
+    spawn(cmd, [url], { detached: true, stdio: 'ignore', env }).on('error', () => {}).unref();
+  } catch { /* no browser opener available */ }
+}
+
+function notifyDesktop(title, body) {
+  if (INTERACTIVE || process.platform !== 'linux') return;
+  try { spawn('notify-send', [title, body], { stdio: 'ignore' }).on('error', () => {}).unref(); } catch { /* ignore */ }
+}
+
 function parseArgs(argv) {
-  const args = { config: path.join(ROOT, 'config.yml'), offline: false, dashboard: true };
+  const args = { config: defaultConfigPath(), offline: false, dashboard: true };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--config' || a === '-c') args.config = path.resolve(argv[++i]);
@@ -27,23 +61,34 @@ function parseArgs(argv) {
 
 const color = { info: '\x1b[36m', warn: '\x1b[33m', error: '\x1b[31m', ok: '\x1b[32m', dim: '\x1b[90m', reset: '\x1b[0m' };
 const ts = () => new Date().toLocaleTimeString();
-const print = (level, msg) => console.log(`${color.dim}${ts()}${color.reset} ${color[level] || ''}${msg}${color.reset}`);
+let logFile = null;
+const print = (level, msg) => {
+  console.log(`${color.dim}${ts()}${color.reset} ${color[level] || ''}${msg}${color.reset}`);
+  if (logFile) {
+    try { fs.appendFileSync(logFile, `${new Date().toISOString()} ${level.toUpperCase()} ${msg}\n`); } catch { logFile = null; }
+  }
+};
 
 const args = parseArgs(process.argv.slice(2));
 if (args.help) {
-  console.log(`Usage: npm start [-- options]
-  -c, --config <file>  config file (default: config.yml next to package.json)
+  console.log(`Usage: tiktok-mc-bridge [options]   (npm start -- [options] from source)
+  -c, --config <file>  config file (default: config.yml next to the app, or
+                       next to the .AppImage file)
   --offline            do not connect to TikTok (test rules with the dashboard simulator)
   --no-dashboard       do not start the web dashboard`);
   process.exit(0);
 }
 
+fs.mkdirSync(path.dirname(args.config), { recursive: true });
+if (!INTERACTIVE) {
+  logFile = path.join(path.dirname(args.config), 'tiktok-mc-bridge.log');
+  try { if (fs.statSync(logFile).size > 5 * 1024 * 1024) fs.renameSync(logFile, `${logFile}.old`); } catch { /* no log yet */ }
+}
+
+let firstRun = false;
 if (!fs.existsSync(args.config)) {
-  const example = path.join(ROOT, 'config.example.yml');
-  fs.copyFileSync(example, args.config);
-  print('warn', `Created ${args.config} from the example.`);
-  print('warn', 'Edit it (TikTok username, RCON password, your Minecraft name), then run this again.');
-  process.exit(0);
+  fs.copyFileSync(path.join(ROOT, 'config.example.yml'), args.config);
+  firstRun = true;
 }
 
 let config;
@@ -51,6 +96,7 @@ try {
   config = loadConfig(args.config);
 } catch (err) {
   print('error', `Config error: ${err.message}`);
+  notifyDesktop('TikTok → Minecraft: config error', err.message);
   process.exit(1);
 }
 
@@ -200,10 +246,16 @@ const app = {
   testRule,
   reload,
   reconnectTikTok: () => { if (!args.offline) { tiktok.stop(); tiktok.start(); } },
+  quit: () => shutdown(),
 };
 
 print('ok', 'tiktok-mc-bridge started');
 print('info', `Config: ${args.config} (${config.rules.length} rules)`);
+if (logFile) print('info', `Log file: ${logFile}`);
+if (firstRun) {
+  engine.log('warn', `First run: created ${args.config}`);
+  engine.log('warn', 'Open it, set your TikTok name, the RCON password and your Minecraft name, and save. It reloads by itself.');
+}
 rcon.start();
 if (args.offline) engine.log('warn', 'Offline mode: not connecting to TikTok. Use the dashboard simulator.');
 else tiktok.start();
@@ -211,17 +263,22 @@ if (args.dashboard && config.dashboard.enabled) {
   dash = startDashboard(config.dashboard, app);
   dash.server.on('listening', () => {
     const shown = config.dashboard.host === '0.0.0.0' ? 'localhost' : config.dashboard.host;
-    print('ok', `Dashboard: http://${shown}:${config.dashboard.port}`);
+    const url = `http://${shown}:${config.dashboard.port}`;
+    print('ok', `Dashboard: ${url}`);
+    if (!INTERACTIVE || process.argv.includes('--open')) openInBrowser(url);
   });
 }
 
-const shutdown = () => {
+let shuttingDown = false;
+function shutdown() {
+  if (shuttingDown) return;
+  shuttingDown = true;
   print('info', 'Shutting down…');
   tiktok.stop();
   rcon.stop();
   dash?.close();
   fs.unwatchFile(args.config);
   setTimeout(() => process.exit(0), 200);
-};
+}
 process.on('SIGINT', shutdown);
 process.on('SIGTERM', shutdown);
