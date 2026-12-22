@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import nodePath from 'node:path';
 import YAML from 'yaml';
 import { compileAction } from '../public/actions.js';
 
@@ -26,6 +27,9 @@ const DEFAULTS = {
     enabled: true,
     host: '127.0.0.1',
     port: 8787,
+  },
+  textures: {
+    jar: '', // Minecraft client .jar to take preview pictures from; empty = find it automatically
   },
   rules: [],
 };
@@ -126,13 +130,97 @@ export function normalizeConfig(raw) {
   return cfg;
 }
 
-export function loadConfig(path) {
-  const text = fs.readFileSync(path, 'utf8');
-  let raw;
+function readYaml(file) {
+  const text = fs.readFileSync(file, 'utf8');
   try {
-    raw = YAML.parse(text);
+    return YAML.parse(text) || {};
   } catch (e) {
-    throw new Error(`${path} is not valid YAML: ${e.message}`);
+    throw new Error(`${file} is not valid YAML: ${e.message}`);
   }
-  return normalizeConfig(raw);
+}
+
+// ── Profiles ────────────────────────────────────────────────────────────────
+// config.yml holds the shared settings and the "Default" profile's rules.
+// Other profiles live in profiles/<name>.yml next to it. A profile file has its own
+// rules: and may also override player:, rcon: or queue: (e.g. for a different server).
+
+export const DEFAULT_PROFILE = 'Default';
+const PROFILE_OVERRIDABLE = ['rules', 'player', 'rcon', 'minecraft', 'queue'];
+
+export const isDefaultProfile = (name) => !name || String(name).trim().toLowerCase() === 'default';
+
+export function validateProfileName(name) {
+  const n = String(name ?? '').trim();
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u.test(n)) {
+    throw new Error('Profile names can use letters, numbers, spaces, - and _ (max 40 characters)');
+  }
+  return n;
+}
+
+export const profilesDir = (configPath) => nodePath.join(nodePath.dirname(configPath), 'profiles');
+
+export function profileFile(configPath, name) {
+  return isDefaultProfile(name) ? configPath : nodePath.join(profilesDir(configPath), `${validateProfileName(name)}.yml`);
+}
+
+/** All profiles: Default first, then the files in profiles/ in alphabetical order. */
+export function listProfiles(configPath) {
+  const out = [{ name: DEFAULT_PROFILE, file: configPath }];
+  let files = [];
+  try { files = fs.readdirSync(profilesDir(configPath)); } catch { /* no profiles yet */ }
+  for (const f of files.filter((x) => x.endsWith('.yml')).sort((a, b) => a.localeCompare(b))) {
+    const name = f.slice(0, -4);
+    try { validateProfileName(name); } catch { continue; }
+    if (!isDefaultProfile(name)) out.push({ name, file: nodePath.join(profilesDir(configPath), f) });
+  }
+  for (const p of out) {
+    try {
+      const raw = readYaml(p.file);
+      p.rules = Array.isArray(raw.rules) ? raw.rules.length : 0;
+    } catch { p.rules = null; p.broken = true; }
+  }
+  return out;
+}
+
+/**
+ * Loads config.yml plus the active profile.
+ * @param {string} path config.yml
+ * @param {{profile?: string}} [opts] profile to use instead of the one named in config.yml
+ */
+export function loadConfig(path, opts = {}) {
+  const base = readYaml(path);
+  const warnings = [];
+  let name = opts.profile ?? base.profile ?? DEFAULT_PROFILE;
+  let merged = base;
+  if (!isDefaultProfile(name)) {
+    let file;
+    try {
+      file = profileFile(path, name);
+    } catch (e) {
+      warnings.push(`Profile "${name}": ${e.message}. Using Default.`);
+    }
+    if (file && !fs.existsSync(file)) {
+      warnings.push(`Profile "${name}" not found (${file}). Using Default.`);
+      file = null;
+    }
+    if (file) {
+      const prof = readYaml(file);
+      merged = { ...base };
+      for (const key of PROFILE_OVERRIDABLE) {
+        if (prof[key] === undefined) continue;
+        merged[key] = key === 'rules' || typeof prof[key] !== 'object' || prof[key] === null
+          ? prof[key]
+          : { ...(base[key] || {}), ...prof[key] };
+      }
+      if (prof.rules === undefined) merged.rules = [];
+    } else {
+      name = DEFAULT_PROFILE;
+    }
+  }
+  if (isDefaultProfile(name)) name = DEFAULT_PROFILE;
+  const cfg = normalizeConfig(merged);
+  cfg.profile = name;
+  cfg.profileFile = isDefaultProfile(name) ? path : profileFile(path, name);
+  cfg.warnings = warnings;
+  return cfg;
 }

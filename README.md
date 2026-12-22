@@ -18,6 +18,9 @@ to update when Minecraft updates. Any command you can type in the server console
 - **Visual rule editor** in the dashboard: pick a trigger (which gift, coin range, every N likes,
   `!command`…) and add actions from a menu (spawn mobs, give items, effects, TNT, lightning,
   titles, sounds, weather, time, waits, custom commands) with a live preview of the commands
+- **Automatic previews**: a picture of your rules ("Rose → Zombie", "100 likes → Chicken") with
+  real Minecraft pictures and TikTok gift pictures, as a PNG or a live **OBS overlay**
+- **Profiles**: separate sets of rules ("Survival", "Chaos night") that you switch in one click
 - Gift rules by gift name or id, by coin value (`minDiamonds` / `maxDiamonds`), or for any gift
 - Correct gift streak handling: 5 roses run the command 5 times (live, or once at the end of the streak)
 - Chat commands like `!tnt`, `!say hello`, with `{args}`, plus `exact`, `contains`, `regex` matching
@@ -31,7 +34,7 @@ to update when Minecraft updates. Any command you can type in the server console
 - Auto-reconnect to TikTok: start it before you go live and it connects when you do
 - Local **web dashboard** with live log, stats, a **simulator** to test rules without going live,
   "Test" button per rule, and a command console
-- Config reloads automatically when you save `config.yml`
+- Config reloads automatically when you save `config.yml` or a profile file
 
 ## Setup
 
@@ -156,6 +159,44 @@ Open the dashboard (<http://127.0.0.1:8787>) and click **Rule editor**.
 The editor writes the `rules:` section of `config.yml` and keeps the rest of the file and its
 comments. If you've written rules by hand, they open as "Custom command" actions.
 
+## Profiles
+
+A profile is its own set of rules. Pick one in the menu at the top of the dashboard; it switches
+right away, even mid-stream. **Profiles…** next to it creates (empty, or a copy of another
+profile), renames and deletes them.
+
+- The **Default** profile's rules are the `rules:` in `config.yml`. Every other profile is a file
+  in the `profiles` folder next to it, e.g. `profiles/Chaos night.yml`, with its own `rules:`.
+- Your TikTok, RCON and dashboard settings are shared by all profiles. A profile file can also
+  have its own `player:`, `rcon:` or `queue:` to override them, e.g. for a different server.
+- The profile you pick is remembered in `config.yml` (`profile: Chaos night`). To start with a
+  specific one: `--profile "Chaos night"`.
+- Deleting a profile renames its file to `.deleted` instead of removing it, in case it was a mistake.
+
+## Previews and OBS overlay
+
+The dashboard's **Preview** tab draws a picture of the current profile's rules: what each gift,
+like goal, chat command or follow does, with coin values. It is made from your rules, so it is
+always up to date.
+
+- **Download PNG** (or **Copy image**) for your TikTok profile, a pinned comment or a poster.
+- **OBS overlay**: add a *Browser* source in OBS with the address shown in the tab (it looks like
+  `http://127.0.0.1:8787/overlay?width=900&columns=2`). It redraws itself when you save rules or
+  switch profiles. Set the source's width to the width in the tab; the background is transparent.
+- Choose the title, number of columns, size, background, which events to include, and whether
+  messages and sounds count as rewards. To leave one rule out, add `hideInPreview: true` to it.
+
+**Minecraft pictures** (mobs as their spawn eggs, items, potion effects) come from the game files
+of your own Minecraft Java installation. The official launcher and Prism Launcher / MultiMC are
+found automatically; for anything else set `textures.jar` in `config.yml` to a client `.jar`. With
+no installation, the tab offers to download the game files from Mojang once (about 40 MB, kept in
+the `cache` folder). Minecraft's art isn't included with this app because it belongs to Mojang.
+Anything without a picture shows as a letter tile.
+
+**Gift pictures** are saved to `cache/gifts` the first time TikTok sends them while you're live,
+so they are there for later. You can upload your own (PNG, WebP, JPEG or GIF, up to 2 MB) for any
+gift in the Preview tab, which also works before your first stream.
+
 ## Writing rules by hand
 
 Rules live under `rules:` in `config.yml`. **Every matching rule runs**, top to bottom, unless a
@@ -210,6 +251,7 @@ The action types and their settings are listed at the top of `config.example.yml
 | `userCooldown` | all | seconds before the same viewer can trigger it again |
 | `oncePerUser` | all | only once per viewer per session (default on for `follow` and `join`) |
 | `stop` | all | don't check rules below this one when it fires |
+| `hideInPreview` | all | leave this rule out of the Preview picture and OBS overlay |
 | `gift` | gift | gift name, id, or a list; leave out to match any gift |
 | `minDiamonds` / `maxDiamonds` | gift | coin value range of one gift |
 | `perGift` | gift | default `true`: 5 roses = 5 runs. `false`: once per event |
@@ -248,7 +290,7 @@ error message next to it.
 
 ## Dashboard
 
-<http://127.0.0.1:8787>: connection status, stream stats, live log of TikTok events and every
+<http://127.0.0.1:8787>: the profile menu, the Rule editor and Preview tabs, connection status, stream stats, live log of TikTok events and every
 command with the server's reply, the event simulator, a command console, per-rule Test buttons,
 and Pause / Clear queue / Reload config.
 
@@ -271,10 +313,15 @@ queue:
   maxQueue: 1000
   maxRepeat: 100          # most runs one trigger can cause
 dashboard: { enabled: true, host: 127.0.0.1, port: 8787 }
+textures: { jar: "" }     # Minecraft client .jar for preview pictures; empty = find it
+profile: ""               # set by the dashboard's profile menu
 ```
 
-Command-line options: `--config <file>`, `--offline` (no TikTok, use the simulator),
-`--no-dashboard`.
+Command-line options: `--config <file>`, `--profile <name>`, `--offline` (no TikTok, use the
+simulator), `--no-dashboard`.
+
+Next to `config.yml` the bridge keeps `profiles/` (rule profiles), `cache/` (preview pictures; safe
+to delete) and, when started without a terminal, `tiktok-mc-bridge.log`.
 
 ## How the TikTok connection works (and its limits)
 
@@ -296,6 +343,8 @@ this uses an unofficial connection, the open-source
 | `RCON authentication failed` | `rcon.password` doesn't match `server.properties` |
 | `@name is not live right now` | Normal before you go live; it keeps retrying |
 | Command shows red in the log | Minecraft rejected it. The reply says why (usually syntax for your version) |
+| Preview shows letters instead of mobs/items | No Minecraft installation found: use **Download from Mojang** in the Preview tab, or set `textures.jar` |
+| A gift has no picture in the preview | It's saved the first time someone sends that gift while you're live, or upload one in the Preview tab |
 | Too much happening at once | Lower `queue.maxRepeat`, add `cooldown`, or press Pause / Clear queue |
 
 ## Development
@@ -305,4 +354,5 @@ npm test
 ```
 
 Tests cover the RCON protocol (against a fake server), rule matching, cooldowns, like counters,
-gift streaks, placeholders, escaping, and every editor action type.
+gift streaks, placeholders, escaping, every editor action type, profiles, reading textures from
+a game `.jar`, gift pictures, and turning rules into preview cards.

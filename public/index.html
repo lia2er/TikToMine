@@ -45,6 +45,32 @@
   .tag { font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #2a3140; color: var(--info); text-transform: uppercase; white-space: nowrap; }
   .hint { color: var(--muted); font-size: 12px; margin-top: 6px; }
   .hidden { display: none !important; }
+  .profile { display: inline-flex; align-items: center; gap: 6px; }
+  .profile select { width: auto; max-width: 200px; padding: 5px 8px; font-weight: 600; }
+  .profile button { padding: 5px 9px; }
+  dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(460px, 92vw); }
+  dialog::backdrop { background: rgba(0,0,0,.55); }
+  dialog h3 { margin: 0 0 12px; font-size: 16px; }
+  .plist { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+  .plist .p { display: flex; align-items: center; gap: 8px; background: var(--panel2); border-radius: 8px; padding: 6px 8px 6px 12px; }
+  .plist .p b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plist .p small { color: var(--muted); }
+  .plist .p.active { outline: 1px solid var(--accent); }
+  .plist .p button { padding: 3px 8px; font-size: 12.5px; }
+  #previewView { grid-template-columns: minmax(300px, 360px) 1fr; }
+  .stage { flex: 1; overflow: auto; border-radius: 10px; border: 1px solid var(--line); padding: 16px;
+    background: repeating-conic-gradient(#1d2027 0% 25%, #252932 0% 50%) 50% / 24px 24px; }
+  .stage canvas { display: block; margin: 0 auto; max-width: 100%; height: auto !important; }
+  .checks label { display: flex; gap: 8px; align-items: center; color: var(--text); font-size: 13.5px; margin: 6px 0; }
+  .glist { display: flex; flex-direction: column; gap: 6px; }
+  .g { display: flex; align-items: center; gap: 10px; background: var(--panel2); border-radius: 8px; padding: 6px 8px; }
+  .g .thumb { width: 36px; height: 36px; border-radius: 6px; background: var(--panel3); display: grid; place-items: center; color: var(--muted); font-size: 11px; overflow: hidden; flex: none; }
+  .g .thumb img { width: 100%; height: 100%; object-fit: contain; }
+  .g b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+  .g button { padding: 4px 9px; font-size: 12.5px; }
+  .notice { background: var(--panel2); border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .notice.ok { border-left: 3px solid var(--accent); } .notice.warn { border-left: 3px solid var(--warn); }
+  .obsurl { display: flex; gap: 6px; } .obsurl input { font: 12px ui-monospace, monospace; }
   code { background: var(--panel3); padding: 1px 4px; border-radius: 4px; font-size: 12px; }
 
   /* Live tab */
@@ -107,7 +133,11 @@
 <body>
 <header>
   <h1>TikTok → Minecraft</h1>
-  <div class="tabs"><button id="tabLive" class="on">Live</button><button id="tabEditor">Rule editor</button></div>
+  <div class="tabs"><button id="tabLive" class="on">Live</button><button id="tabEditor">Rule editor</button><button id="tabPreview">Preview</button></div>
+  <span class="profile" title="Rule profile: each profile is its own set of rules">
+    <select id="profileSel" aria-label="Rule profile"></select>
+    <button id="profilesBtn" title="Create, copy, rename or delete profiles">Profiles…</button>
+  </span>
   <span class="pill"><span class="dot" id="ttDot"></span><span id="ttText">TikTok…</span></span>
   <span class="pill"><span class="dot" id="mcDot"></span><span id="mcText">Minecraft…</span></span>
   <span class="pill">Queue <b id="queue">0</b></span>
@@ -209,6 +239,75 @@
   </div>
 </main>
 
+<!-- ───────────── PREVIEW ───────────── -->
+<main id="previewView" class="hidden">
+  <div class="col">
+    <section>
+      <h2>Preview of the rules</h2>
+      <div class="hint" style="margin-top:0">Made automatically from the rules of the current profile. It updates when you save rules or switch profiles.</div>
+      <label for="pvTitle">Title (optional)</label>
+      <input id="pvTitle" placeholder="e.g. Send a gift to mess with me!">
+      <div class="row">
+        <div><label for="pvCols">Columns</label><select id="pvCols"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div><label for="pvWidth">Width (px)</label><input id="pvWidth" type="number" min="240" max="3000" step="10" value="900"></div>
+        <div><label for="pvScale">Size</label><select id="pvScale"><option value="0.75">Small</option><option value="1" selected>Normal</option><option value="1.25">Large</option><option value="1.5">Huge</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="pvBg">Background</label><select id="pvBg"><option value="transparent">Transparent</option><option value="dark">Dark</option></select></div>
+        <div><label for="pvOpacity">Card opacity</label><select id="pvOpacity"><option value="1">100%</option><option value="0.85" selected>85%</option><option value="0.6">60%</option><option value="0.35">35%</option><option value="0">None</option></select></div>
+      </div>
+      <label>Show</label>
+      <div class="checks">
+        <label><input type="checkbox" id="pvCoins" checked> Coin values of gifts</label>
+        <label><input type="checkbox" id="pvNames"> Rule names</label>
+        <label><input type="checkbox" id="pvMinor"> Messages and sounds too</label>
+      </div>
+      <label>Events to include</label>
+      <div class="checks" id="pvKinds"></div>
+      <div class="buttons">
+        <button class="primary" id="pvDownload">Download PNG</button>
+        <button id="pvCopy">Copy image</button>
+      </div>
+      <div class="hint" id="pvMsg"></div>
+    </section>
+    <section>
+      <h2>OBS overlay</h2>
+      <div class="hint" style="margin-top:0">Add a <b>Browser</b> source in OBS with this address. It stays up to date by itself while the bridge runs.</div>
+      <div class="obsurl" style="margin-top:8px"><input id="pvUrl" readonly><button id="pvUrlCopy">Copy</button></div>
+      <div class="hint">Set the source's width to the width above. Hide a rule from previews with <code>hideInPreview: true</code>.</div>
+    </section>
+    <section>
+      <h2>Minecraft pictures</h2>
+      <div id="texStatus" class="notice">Checking…</div>
+    </section>
+    <section>
+      <h2>Gift pictures</h2>
+      <div class="hint" style="margin-top:0">Saved automatically when the gift appears while you're live. You can also upload your own.</div>
+      <div class="glist" id="giftPics" style="margin-top:8px"></div>
+      <input type="file" id="giftFile" accept="image/png,image/webp,image/jpeg,image/gif" class="hidden">
+    </section>
+  </div>
+  <div class="col">
+    <div class="stage" id="stage"><canvas id="pvCanvas"></canvas></div>
+  </div>
+</main>
+
+<dialog id="profilesDlg">
+  <h3>Profiles</h3>
+  <div class="hint" style="margin:0 0 10px">Each profile is its own set of rules. Your TikTok and Minecraft server settings are shared by all profiles.</div>
+  <div class="plist" id="plist"></div>
+  <label for="newProfile">New profile</label>
+  <div class="row">
+    <input id="newProfile" placeholder="e.g. Chaos night" maxlength="40">
+    <select id="newFrom" style="flex:0 0 150px"></select>
+  </div>
+  <div class="hint" id="profileMsg"></div>
+  <div class="buttons" style="justify-content:flex-end">
+    <button id="closeProfiles">Close</button>
+    <button class="primary" id="createProfile">Create</button>
+  </div>
+</dialog>
+
 <datalist id="giftList"></datalist>
 <datalist id="mobs"></datalist>
 <datalist id="items"></datalist>
@@ -217,6 +316,7 @@
 
 <script type="module">
 import { ACTION_TYPES, MOBS, ITEMS, EFFECTS, SOUNDS, compileAction, commandsToActions, defaultAction } from '/actions.js';
+import { buildCards, drawPreview, giftSlug } from '/preview.js';
 
 const $ = (id) => document.getElementById(id);
 const post = (url, body = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -251,16 +351,20 @@ async function loadGifts() {
 const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
 
 /* ═════════════ Tabs ═════════════ */
+let tab = 'live';
 function showTab(which) {
-  $('liveView').classList.toggle('hidden', which !== 'live');
-  $('editorView').classList.toggle('hidden', which !== 'editor');
-  $('tabLive').classList.toggle('on', which === 'live');
-  $('tabEditor').classList.toggle('on', which === 'editor');
+  tab = which;
+  for (const t of ['live', 'editor', 'preview']) {
+    $(t + 'View').classList.toggle('hidden', which !== t);
+    $('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('on', which === t);
+  }
   if (which === 'editor') { loadGifts(); if (!loaded) loadRules(); }
-  history.replaceState(null, '', which === 'editor' ? '#editor' : '#');
+  if (which === 'preview') renderPreview(true);
+  history.replaceState(null, '', which === 'live' ? '#' : '#' + which);
 }
 $('tabLive').onclick = () => showTab('live');
 $('tabEditor').onclick = () => showTab('editor');
+$('tabPreview').onclick = () => showTab('preview');
 $('toEditor').onclick = (e) => { e.preventDefault(); showTab('editor'); };
 
 /* ═════════════ Live ═════════════ */
@@ -281,7 +385,8 @@ function renderState(s) {
   $('sLikes').textContent = fmt(st.likes); $('sComments').textContent = fmt(st.comments);
   $('sFollows').textContent = fmt(st.follows); $('sShares').textContent = fmt(st.shares);
   $('sViewers').textContent = fmt(tt.viewers); $('sSent').textContent = fmt(st.commandsSent);
-  $('cfgPath').textContent = s.configFile;
+  $('cfgPath').textContent = s.profileFile || s.configFile;
+  if (s.profile && s.profile !== activeProfile) onProfileChanged(s.profile);
   if (s.rules) renderLiveRules(s.rules);
 }
 
@@ -725,10 +830,234 @@ $('saveBtn').onclick = async () => {
 $('discardBtn').onclick = () => { if (confirm('Throw away your unsaved changes?')) loadRules(); };
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
+/* ═════════════ Profiles ═════════════ */
+let activeProfile = null;
+let profileList = [];
+
+async function loadProfiles() {
+  const r = await fetch('/api/profiles').then((x) => x.json());
+  profileList = r.profiles;
+  activeProfile = r.active;
+  const sel = $('profileSel');
+  sel.replaceChildren(...profileList.map((p) => new Option(`${p.name}${p.broken ? ' (error!)' : ''}`, p.name, false, p.name === r.active)));
+  $('newFrom').replaceChildren(new Option('Empty', ''), ...profileList.map((p) => new Option(`Copy of ${p.name}`, p.name, false, p.name === r.active)));
+  $('plist').replaceChildren(...profileList.map((p) => {
+    const row = document.createElement('div');
+    row.className = 'p' + (p.name === r.active ? ' active' : '');
+    const b = document.createElement('b'); b.textContent = p.name;
+    const sm = document.createElement('small');
+    sm.textContent = p.broken ? 'file has an error' : `${p.rules} rule${p.rules === 1 ? '' : 's'}${p.name === r.active ? ' · active' : ''}`;
+    row.append(b, sm);
+    const btn = (label, fn, title) => { const x = document.createElement('button'); x.textContent = label; x.title = title || ''; x.onclick = fn; row.append(x); };
+    if (p.name !== r.active) btn('Use', () => switchProfile(p.name));
+    if (p.name !== 'Default') {
+      btn('Rename', async () => {
+        const to = prompt(`New name for “${p.name}”:`, p.name);
+        if (!to || to === p.name) return;
+        profileResult(await post('/api/profiles/rename', { from: p.name, to }));
+      });
+      btn('Delete', async () => {
+        if (!confirm(`Delete the profile “${p.name}” and its ${p.rules} rule(s)? (The file is kept as .deleted, just in case.)`)) return;
+        profileResult(await post('/api/profiles/delete', { name: p.name }));
+      });
+    }
+    return row;
+  }));
+}
+
+function profileResult(r) {
+  $('profileMsg').style.color = r.error ? 'var(--err)' : '';
+  $('profileMsg').textContent = r.error || '';
+  loadProfiles();
+  return !r.error;
+}
+
+async function switchProfile(name) {
+  if (name === activeProfile) return;
+  if (dirty && !confirm('You have unsaved rule changes. Switch profile and throw them away?')) { $('profileSel').value = activeProfile; return; }
+  const r = await post('/api/profiles/switch', { name });
+  if (r.error || r.ok === false) { alert(`Could not switch: ${r.error}`); $('profileSel').value = activeProfile; return; }
+  onProfileChanged(r.profile, true);
+}
+
+/** Called when the active profile changes (here, in another tab, or by editing config.yml). */
+function onProfileChanged(name, force) {
+  if (name === activeProfile && !force) return;
+  activeProfile = name;
+  loadProfiles();
+  if (dirty && !force) { setMsg(`The profile was switched to “${name}” elsewhere. Your unsaved edits belong to the previous profile.`, 'bad'); return; }
+  loaded = false; dirty = false; selected = -1;
+  if (tab === 'editor') loadRules();
+  if (tab === 'preview') renderPreview(true);
+  refresh();
+}
+
+$('profileSel').onchange = (e) => switchProfile(e.target.value);
+$('profilesBtn').onclick = () => { $('profileMsg').textContent = ''; loadProfiles(); $('profilesDlg').showModal(); };
+$('closeProfiles').onclick = () => $('profilesDlg').close();
+$('createProfile').onclick = async () => {
+  const name = $('newProfile').value.trim();
+  if (!name) { $('newProfile').focus(); return; }
+  if (profileResult(await post('/api/profiles/create', { name, copyFrom: $('newFrom').value || undefined }))) {
+    $('newProfile').value = '';
+    if (confirm(`Profile “${name}” created. Switch to it now?`)) { $('profilesDlg').close(); switchProfile(name); }
+  }
+};
+$('newProfile').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('createProfile').click(); });
+
+/* ═════════════ Preview ═════════════ */
+const KIND_LABELS = { gift: 'Gifts', like: 'Likes', comment: 'Chat commands', follow: 'Follows', share: 'Shares', subscribe: 'Subscribers', join: 'Joins' };
+const PV_KEY = 'tmb.preview';
+const pvSaved = JSON.parse(localStorage.getItem(PV_KEY) || '{}');
+const pvFields = { pvTitle: 'title', pvCols: 'columns', pvWidth: 'width', pvScale: 'scale', pvBg: 'background', pvOpacity: 'cardOpacity', pvCoins: 'showCoins', pvNames: 'showNames', pvMinor: 'showMinor' };
+for (const [id, key] of Object.entries(pvFields)) {
+  if (pvSaved[key] === undefined) continue;
+  if ($(id).type === 'checkbox') $(id).checked = !!pvSaved[key]; else $(id).value = pvSaved[key];
+}
+const pvKinds = new Set(pvSaved.kinds || ['gift', 'like', 'comment', 'follow', 'share', 'subscribe']);
+$('pvKinds').replaceChildren(...Object.entries(KIND_LABELS).map(([k, label]) => {
+  const l = document.createElement('label');
+  const c = document.createElement('input');
+  c.type = 'checkbox'; c.checked = pvKinds.has(k);
+  c.onchange = () => { if (c.checked) pvKinds.add(k); else pvKinds.delete(k); pvChanged(); };
+  l.append(c, ' ' + label);
+  return l;
+}));
+
+function pvOptions() {
+  const o = {};
+  for (const [id, key] of Object.entries(pvFields)) o[key] = $(id).type === 'checkbox' ? $(id).checked : $(id).value;
+  o.columns = Number(o.columns); o.width = Number(o.width) || 900; o.scale = Number(o.scale); o.cardOpacity = Number(o.cardOpacity);
+  return o;
+}
+
+function overlayUrl() {
+  const o = pvOptions();
+  const q = new URLSearchParams({ width: o.width, columns: o.columns, scale: o.scale, bg: o.background, opacity: o.cardOpacity, coins: o.showCoins ? 1 : 0, names: o.showNames ? 1 : 0, minor: o.showMinor ? 1 : 0 });
+  if (o.title) q.set('title', o.title);
+  if (pvKinds.size < Object.keys(KIND_LABELS).length) q.set('on', [...pvKinds].join(','));
+  return `${location.origin}/overlay?${q}`;
+}
+
+let pvData = null;
+let pvTimer = null;
+function pvChanged() {
+  localStorage.setItem(PV_KEY, JSON.stringify({ ...pvOptions(), kinds: [...pvKinds] }));
+  clearTimeout(pvTimer);
+  pvTimer = setTimeout(() => renderPreview(false), 150);
+}
+for (const id of Object.keys(pvFields)) $(id).addEventListener($(id).tagName === 'SELECT' || $(id).type === 'checkbox' ? 'change' : 'input', pvChanged);
+
+function previewCards(data) {
+  return buildCards(data.rules.filter((r) => pvKinds.has(r.on)), { gifts: data.gifts, giftImages: data.giftImages, showMinor: pvOptions().showMinor });
+}
+
+async function renderPreview(reload) {
+  if (reload || !pvData) pvData = await fetch('/api/preview-data').then((x) => x.json());
+  $('pvUrl').value = overlayUrl();
+  await drawPreview($('pvCanvas'), previewCards(pvData), pvOptions(), { pixelRatio: window.devicePixelRatio || 1 });
+  renderTexStatus(pvData.textures);
+  renderGiftPics(pvData);
+}
+
+function renderTexStatus(t) {
+  const el = $('texStatus');
+  if (t.available) {
+    el.className = 'notice ok';
+    el.textContent = `Using the pictures from Minecraft ${t.version} (${t.source}).`;
+    el.title = t.file;
+    return;
+  }
+  el.className = 'notice warn';
+  el.title = '';
+  el.replaceChildren(
+    Object.assign(document.createElement('div'), { textContent: t.downloading ? 'Downloading the game files from Mojang…' : 'No Minecraft installation found on this computer, so mobs and items show as letters.' }),
+    Object.assign(document.createElement('div'), { className: 'hint', textContent: 'Install Minecraft (Java Edition) with the official launcher or Prism Launcher and reopen this tab, or download the game files from Mojang (about 40 MB, saved in the cache folder).' }),
+  );
+  if (!t.downloading) {
+    const b = Object.assign(document.createElement('button'), { textContent: 'Download from Mojang', className: 'primary' });
+    b.style.marginTop = '8px';
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = 'Downloading… (this can take a minute)';
+      const r = await post('/api/textures/download');
+      if (r.error || r.ok === false) { b.disabled = false; b.textContent = 'Try again'; el.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: `Failed: ${r.error}` })); return; }
+      renderPreview(true);
+    };
+    el.append(b);
+  }
+  if (t.error) el.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: t.error }));
+}
+
+function ruleGiftNames(rules) {
+  const names = new Map();
+  for (const r of rules) if (r.on === 'gift') for (const g of toList(r.gift ?? r.gifts)) names.set(String(g).toLowerCase(), String(g));
+  return [...names.values()];
+}
+
+let uploadFor = null;
+function renderGiftPics(data) {
+  const have = new Set(data.giftImages);
+  const names = ruleGiftNames(data.rules);
+  if (!names.length) { $('giftPics').replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'No rules for specific gifts in this profile.' })); return; }
+  $('giftPics').replaceChildren(...names.map((name) => {
+    const row = document.createElement('div'); row.className = 'g';
+    const th = document.createElement('div'); th.className = 'thumb';
+    const ok = have.has(giftSlug(name));
+    if (ok) th.append(Object.assign(document.createElement('img'), { src: `/gift-image/${encodeURIComponent(name)}?t=${Date.now()}`, alt: '' }));
+    else th.textContent = 'none';
+    const b = document.createElement('b'); b.textContent = name;
+    const up = Object.assign(document.createElement('button'), { textContent: ok ? 'Replace' : 'Upload' });
+    up.onclick = () => { uploadFor = name; $('giftFile').value = ''; $('giftFile').click(); };
+    row.append(th, b, up);
+    if (ok) {
+      const rm = Object.assign(document.createElement('button'), { textContent: '✕', title: 'Remove this picture' });
+      rm.onclick = async () => { await post('/api/gift-image/delete', { name }); renderPreview(true); };
+      row.append(rm);
+    }
+    return row;
+  }));
+}
+
+$('giftFile').onchange = async () => {
+  const f = $('giftFile').files[0];
+  if (!f || !uploadFor) return;
+  if (f.size > 2 * 1024 * 1024) { $('pvMsg').textContent = 'Pictures can be at most 2 MB.'; return; }
+  const data = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(f); });
+  const r = await post('/api/gift-image', { name: uploadFor, data });
+  $('pvMsg').style.color = r.error ? 'var(--err)' : '';
+  $('pvMsg').textContent = r.error ? `Not saved: ${r.error}` : `Saved the picture for “${uploadFor}”.`;
+  renderPreview(true);
+};
+
+async function previewBlob() {
+  const c = document.createElement('canvas');
+  await drawPreview(c, previewCards(pvData), pvOptions(), { pixelRatio: 2 });
+  return new Promise((res) => c.toBlob(res, 'image/png'));
+}
+$('pvDownload').onclick = async () => {
+  const blob = await previewBlob();
+  const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(blob), download: `rules-${(activeProfile || 'preview').replace(/[^\p{L}\p{N}_-]+/gu, '-')}.png` });
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+$('pvCopy').onclick = async () => {
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': previewBlob() })]);
+    $('pvMsg').textContent = 'Copied! Paste it anywhere.';
+  } catch { $('pvMsg').textContent = 'Your browser did not allow copying; use Download PNG.'; }
+};
+$('pvUrlCopy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('pvUrl').value); $('pvMsg').textContent = 'Overlay address copied.'; } catch { $('pvUrl').select(); }
+};
+
+es.addEventListener('rules', () => { if (tab === 'preview') renderPreview(true); });
+
 refresh();
 setInterval(refresh, 2000);
 loadGifts();
+loadProfiles();
 if (location.hash === '#editor') showTab('editor');
+if (location.hash === '#preview') showTab('preview');
 </script>
 </body>
 </html>

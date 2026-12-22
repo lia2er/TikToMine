@@ -7,12 +7,16 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
-import { loadConfig, normalizeConfig, normalizeRule } from './config.js';
+import {
+  loadConfig, normalizeConfig, normalizeRule, listProfiles, profileFile, validateProfileName, isDefaultProfile, DEFAULT_PROFILE,
+} from './config.js';
 import { RconClient } from './rcon.js';
 import { Engine, describe } from './engine.js';
 import { TikTokSource } from './tiktok.js';
 import { startDashboard } from './dashboard.js';
 import { GIFTS } from './gifts.js';
+import { Textures } from './textures.js';
+import { GiftImages, giftSlug } from './giftimages.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -54,6 +58,7 @@ function parseArgs(argv) {
     const a = argv[i];
     if (a === '--config' || a === '-c') args.config = path.resolve(argv[++i]);
     else if (a === '--offline') args.offline = true;
+    else if (a === '--profile' || a === '-p') args.profile = argv[++i];
     else if (a === '--no-dashboard') args.dashboard = false;
     else if (a === '--help' || a === '-h') args.help = true;
   }
@@ -75,6 +80,7 @@ if (args.help) {
   console.log(`Usage: tiktok-mc-bridge [options]   (npm start -- [options] from source)
   -c, --config <file>  config file (default: config.yml next to the app, or
                        next to the .AppImage file)
+  -p, --profile <name> start with this rule profile (default: the one picked in the dashboard)
   --offline            do not connect to TikTok (test rules with the dashboard simulator)
   --no-dashboard       do not start the web dashboard`);
   process.exit(0);
@@ -94,17 +100,21 @@ if (!fs.existsSync(args.config)) {
 
 let config;
 try {
-  config = loadConfig(args.config);
+  config = loadConfig(args.config, { profile: args.profile });
 } catch (err) {
   print('error', `Config error: ${err.message}`);
   notifyDesktop('TikTok → Minecraft: config error', err.message);
   process.exit(1);
 }
 
+const CACHE = path.join(path.dirname(args.config), 'cache');
+const textures = new Textures({ cacheDir: path.join(CACHE, 'minecraft'), jar: config.textures?.jar });
 const rcon = new RconClient(config.rcon);
 const engine = new Engine(config, rcon);
 const tiktok = new TikTokSource(config.tiktok);
 let dash = null;
+const giftImages = new GiftImages(path.join(CACHE, 'gifts'), (level, msg) => engine.log(level, msg));
+tiktok.on('giftImage', ({ name, url }) => giftImages.fetchIfMissing(name, url));
 
 const forward = (kind, data) => dash?.broadcast(kind, data);
 
@@ -156,6 +166,8 @@ function state() {
     paused: engine.paused,
     rules: config.rules.map((r, index) => ({ index, name: r.name, on: r.on, enabled: r.enabled, summary: summarize(r) })),
     configFile: args.config,
+    profile: config.profile,
+    profileFile: config.profileFile,
   };
 }
 
@@ -236,46 +248,162 @@ function allGifts() {
 }
 
 function readRawRules() {
-  const raw = YAML.parse(fs.readFileSync(args.config, 'utf8')) || {};
+  const file = config.profileFile;
+  if (!fs.existsSync(file)) return [];
+  const raw = YAML.parse(fs.readFileSync(file, 'utf8')) || {};
   return Array.isArray(raw.rules) ? raw.rules : [];
 }
 
-/** Saves the editor's rules into config.yml, keeping everything else (and its comments) as it was. */
+let lastSelfWrite = 0;
+function writeOwnFile(file, text) {
+  lastSelfWrite = Date.now();
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, text);
+}
+
+const profileHeader = (name) => `# Rule profile "${name}" for tiktok-mc-bridge.\n`
+  + '# Switch profiles in the dashboard. Shared settings (TikTok, RCON, ...) are in config.yml;\n'
+  + '# you can also put player:, rcon: or queue: here to override them for this profile only.\n';
+
+/** Saves the editor's rules into the active profile, keeping everything else (and its comments). */
 function saveRules(rules) {
   if (!Array.isArray(rules)) throw new Error('rules must be a list');
-  const text = fs.readFileSync(args.config, 'utf8');
+  normalizeConfig({ rules }); // throws a readable error if a rule is invalid
+  const file = config.profileFile;
+  const text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : profileHeader(config.profile);
   const doc = YAML.parseDocument(text);
-  if (doc.errors.length) throw new Error(`config.yml has a YAML error, fix it first: ${doc.errors[0].message}`);
-  normalizeConfig({ ...(doc.toJS() || {}), rules }); // throws a readable error if a rule is invalid
-  fs.writeFileSync(`${args.config}.bak`, text);
+  if (doc.errors.length) throw new Error(`${path.basename(file)} has a YAML error, fix it first: ${doc.errors[0].message}`);
+  if (fs.existsSync(file)) writeOwnFile(`${file}.bak`, text);
+  if (!doc.contents) doc.contents = doc.createNode({});
   doc.set('rules', doc.createNode(rules));
-  fs.writeFileSync(args.config, doc.toString({ lineWidth: 0 }));
-  engine.log('info', `Saved ${rules.length} rule(s) from the editor (previous version: ${path.basename(args.config)}.bak)`);
+  writeOwnFile(file, doc.toString({ lineWidth: 0 }));
+  engine.log('info', `Saved ${rules.length} rule(s) to profile "${config.profile}" (previous version: ${path.basename(file)}.bak)`);
   return reload();
 }
 
+/** Sets (or with undefined removes) a top-level key in config.yml, keeping its comments. */
+function setConfigKey(key, value) {
+  const text = fs.readFileSync(args.config, 'utf8');
+  const doc = YAML.parseDocument(text);
+  if (doc.errors.length) throw new Error(`config.yml has a YAML error, fix it first: ${doc.errors[0].message}`);
+  if (value === undefined) doc.delete(key); else doc.set(key, value);
+  writeOwnFile(args.config, doc.toString({ lineWidth: 0 }));
+}
+
+function findProfile(name) {
+  const p = listProfiles(args.config).find((x) => x.name.toLowerCase() === String(name ?? '').trim().toLowerCase());
+  if (!p) throw new Error(`No profile called "${name}"`);
+  return p;
+}
+
+const profiles = {
+  list: () => ({ active: config.profile, profiles: listProfiles(args.config).map(({ name, rules, broken }) => ({ name, rules, broken: !!broken })) }),
+
+  switchTo(name) {
+    const p = findProfile(name);
+    args.profile = undefined; // a --profile given at startup no longer applies
+    setConfigKey('profile', isDefaultProfile(p.name) ? undefined : p.name);
+    const res = reload();
+    if (res.ok) engine.log('info', `Switched to profile "${config.profile}" (${config.rules.length} rules)`);
+    return res;
+  },
+
+  create(name, copyFrom) {
+    const n = validateProfileName(name);
+    if (isDefaultProfile(n)) throw new Error('"Default" is the built-in profile; pick another name');
+    if (listProfiles(args.config).some((x) => x.name.toLowerCase() === n.toLowerCase())) throw new Error(`A profile called "${n}" already exists`);
+    let rules = [];
+    if (copyFrom) {
+      const src = findProfile(copyFrom);
+      rules = (YAML.parse(fs.readFileSync(src.file, 'utf8')) || {}).rules || [];
+    }
+    writeOwnFile(profileFile(args.config, n), profileHeader(n) + YAML.stringify({ rules }, { lineWidth: 0 }));
+    engine.log('info', copyFrom ? `Created profile "${n}" as a copy of "${copyFrom}"` : `Created empty profile "${n}"`);
+    return profiles.list();
+  },
+
+  rename(from, to) {
+    const src = findProfile(from);
+    if (isDefaultProfile(src.name)) throw new Error('The Default profile can\'t be renamed');
+    const n = validateProfileName(to);
+    if (isDefaultProfile(n)) throw new Error('"Default" is the built-in profile; pick another name');
+    const clash = listProfiles(args.config).find((x) => x.name.toLowerCase() === n.toLowerCase());
+    if (clash && clash.name !== src.name) throw new Error(`A profile called "${n}" already exists`);
+    const wasActive = config.profile === src.name;
+    lastSelfWrite = Date.now();
+    fs.renameSync(src.file, profileFile(args.config, n));
+    if (fs.existsSync(`${src.file}.bak`)) fs.renameSync(`${src.file}.bak`, `${profileFile(args.config, n)}.bak`);
+    if (wasActive) {
+      if (args.profile) args.profile = n;
+      setConfigKey('profile', n);
+      reload();
+    }
+    engine.log('info', `Renamed profile "${src.name}" to "${n}"`);
+    return profiles.list();
+  },
+
+  remove(name) {
+    const src = findProfile(name);
+    if (isDefaultProfile(src.name)) throw new Error('The Default profile can\'t be deleted');
+    if (config.profile === src.name) profiles.switchTo(DEFAULT_PROFILE);
+    lastSelfWrite = Date.now();
+    fs.renameSync(src.file, `${src.file}.deleted`); // kept on disk in case it was a mistake
+    engine.log('warn', `Deleted profile "${src.name}" (kept as ${path.basename(src.file)}.deleted)`);
+    return profiles.list();
+  },
+};
+
 function reload() {
   try {
-    const next = loadConfig(args.config);
+    const next = loadConfig(args.config, { profile: args.profile });
     config = next;
     engine.setConfig(next);
     rcon.configure(next.rcon);
     if (!args.offline) tiktok.configure(next.tiktok);
-    engine.log('info', `Reloaded config: ${next.rules.length} rule(s)`);
+    for (const w of next.warnings) engine.log('warn', w);
+    watchConfigFiles();
+    engine.log('info', `Loaded profile "${next.profile}": ${next.rules.length} rule(s)`);
     forward('status', state());
-    return { ok: true, rules: next.rules.length };
+    forward('rules', { profile: next.profile });
+    return { ok: true, rules: next.rules.length, profile: next.profile };
   } catch (err) {
     engine.log('error', `Config not reloaded: ${err.message}`);
     return { ok: false, error: err.message };
   }
 }
 
-// Reload automatically when config.yml is saved.
+// Reload automatically when config.yml or the active profile's file is saved in an editor.
 let reloadTimer;
-fs.watchFile(args.config, { interval: 1000 }, () => {
+const watched = new Set();
+function onFileChange() {
+  if (Date.now() - lastSelfWrite < 2500) return; // our own save, already reloaded
   clearTimeout(reloadTimer);
   reloadTimer = setTimeout(reload, 300);
-});
+}
+function watchConfigFiles() {
+  const want = new Set([args.config, config.profileFile]);
+  for (const f of watched) if (!want.has(f)) { fs.unwatchFile(f, onFileChange); watched.delete(f); }
+  for (const f of want) if (!watched.has(f)) { fs.watchFile(f, { interval: 1000 }, onFileChange); watched.add(f); }
+}
+watchConfigFiles();
+
+/** Everything the preview needs: the active profile's rules, gift values, which pictures exist. */
+function previewData() {
+  return {
+    profile: config.profile,
+    rules: readRawRules(),
+    gifts: allGifts(),
+    giftImages: giftImages.list(),
+    textures: textures.status(),
+  };
+}
+
+/** A gift's saved picture; if it's missing but TikTok told us where it is, fetch it for next time. */
+function giftImage(name) {
+  const found = giftImages.find(name);
+  if (!found) giftImages.fetchIfMissing(name, tiktok.giftImageUrl(name));
+  return found;
+}
 
 const app = {
   engine,
@@ -287,13 +415,21 @@ const app = {
   readRawRules,
   saveRules,
   allGifts,
+  profiles,
+  previewData,
+  textures,
+  giftImage,
+  saveGiftImage: (name, buf) => { const ext = giftImages.save(name, buf); engine.log('info', `Saved your picture for the "${name}" gift`); return { ok: true, ext, slug: giftSlug(name) }; },
+  removeGiftImage: (name) => { giftImages.remove(name); return { ok: true }; },
   reload,
   reconnectTikTok: () => { if (!args.offline) { tiktok.stop(); tiktok.start(); } },
   quit: () => shutdown(),
 };
 
 print('ok', 'tiktok-mc-bridge started');
-print('info', `Config: ${args.config} (${config.rules.length} rules)`);
+print('info', `Config: ${args.config}`);
+print('info', `Profile: ${config.profile} (${config.rules.length} rules)`);
+for (const w of config.warnings) print('warn', w);
 if (logFile) print('info', `Log file: ${logFile}`);
 if (firstRun) {
   engine.log('warn', `First run: created ${args.config}`);
@@ -320,7 +456,7 @@ function shutdown() {
   tiktok.stop();
   rcon.stop();
   dash?.close();
-  fs.unwatchFile(args.config);
+  for (const f of watched) fs.unwatchFile(f, onFileChange);
   setTimeout(() => process.exit(0), 200);
 }
 process.on('SIGINT', shutdown);

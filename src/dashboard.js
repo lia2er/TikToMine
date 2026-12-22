@@ -8,6 +8,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PUBLIC = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
+const STATIC = {
+  '/': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/index.html': { file: 'index.html', type: 'text/html; charset=utf-8' },
+  '/overlay': { file: 'overlay.html', type: 'text/html; charset=utf-8' },
+  '/actions.js': { file: 'actions.js', type: 'text/javascript; charset=utf-8' },
+  '/preview.js': { file: 'preview.js', type: 'text/javascript; charset=utf-8' },
+};
 
 export function startDashboard({ host, port }, app) {
   const clients = new Set();
@@ -22,11 +29,11 @@ export function startDashboard({ host, port }, app) {
     for (const res of clients) res.write(line);
   };
 
-  const readJson = (req) => new Promise((resolve, reject) => {
+  const readJson = (req, limit = 64 * 1024) => new Promise((resolve, reject) => {
     let body = '';
     req.on('data', (c) => {
       body += c;
-      if (body.length > 64 * 1024) { reject(new Error('Body too large')); req.destroy(); }
+      if (body.length > limit) { reject(new Error('Body too large')); req.destroy(); }
     });
     req.on('end', () => {
       try { resolve(body ? JSON.parse(body) : {}); } catch { reject(new Error('Invalid JSON')); }
@@ -45,15 +52,29 @@ export function startDashboard({ host, port }, app) {
     const allowedHosts = ['localhost', '127.0.0.1', '::1', String(host).toLowerCase(), ...(app.config().dashboard.allowedHosts || [])];
     if (host !== '0.0.0.0' && !allowedHosts.includes(hostName)) return send(res, 403, { error: 'Forbidden host' });
     try {
-      if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/index.html')) {
-        res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' });
-        return fs.createReadStream(path.join(PUBLIC, 'index.html')).pipe(res);
+      const page = STATIC[url.pathname];
+      if (req.method === 'GET' && page) {
+        res.writeHead(200, { 'content-type': page.type, 'cache-control': 'no-store' });
+        return fs.createReadStream(path.join(PUBLIC, page.file)).pipe(res);
       }
-      if (req.method === 'GET' && url.pathname === '/actions.js') {
-        res.writeHead(200, { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' });
-        return fs.createReadStream(path.join(PUBLIC, 'actions.js')).pipe(res);
+      // Minecraft pictures from the user's own game files: /tex/<item|mob|effect|block>/<name>.png
+      const tex = /^\/tex\/(item|mob|effect|block)\/([a-z0-9_:]+)\.png$/.exec(url.pathname);
+      if (req.method === 'GET' && tex) {
+        const png = app.textures.get(tex[1], tex[2]);
+        if (!png) return send(res, 404, { error: 'No texture' });
+        res.writeHead(200, { 'content-type': 'image/png', 'cache-control': 'max-age=3600' });
+        return res.end(png);
       }
+      const gift = /^\/gift-image\/(.+)$/.exec(url.pathname);
+      if (req.method === 'GET' && gift) {
+        const found = app.giftImage(decodeURIComponent(gift[1]));
+        if (!found) return send(res, 404, { error: 'No picture yet' });
+        res.writeHead(200, { 'content-type': found.type, 'cache-control': 'no-cache' });
+        return fs.createReadStream(found.file).pipe(res);
+      }
+      if (req.method === 'GET' && url.pathname === '/api/preview-data') return send(res, 200, app.previewData());
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, app.state());
+      if (req.method === 'GET' && url.pathname === '/api/profiles') return send(res, 200, app.profiles.list());
       if (req.method === 'GET' && url.pathname === '/api/rules') return send(res, 200, { rules: app.readRawRules() });
       if (req.method === 'GET' && url.pathname === '/api/gifts') return send(res, 200, { gifts: app.allGifts() });
       if (req.method === 'GET' && url.pathname === '/api/events') {
@@ -72,7 +93,7 @@ export function startDashboard({ host, port }, app) {
         if (!ct.startsWith('application/json') || (origin && new URL(origin).host !== req.headers.host)) {
           return send(res, 403, { error: 'Forbidden' });
         }
-        const body = await readJson(req);
+        const body = await readJson(req, url.pathname === '/api/gift-image' ? 4 * 1024 * 1024 : 64 * 1024);
         switch (url.pathname) {
           case '/api/simulate': return send(res, 200, { fired: app.simulate(body) });
           case '/api/command': {
@@ -84,6 +105,13 @@ export function startDashboard({ host, port }, app) {
           case '/api/test-rule': return send(res, 200, { fired: app.testRule(Number(body.index)) });
           case '/api/test-rule-def':
             try { return send(res, 200, { fired: app.testRuleDef(body.rule) }); } catch (e) { return send(res, 400, { error: e.message }); }
+          case '/api/gift-image': return send(res, 200, app.saveGiftImage(String(body.name || ''), Buffer.from(String(body.data || ''), 'base64')));
+          case '/api/gift-image/delete': return send(res, 200, app.removeGiftImage(String(body.name || '')));
+          case '/api/textures/download': return send(res, 200, await app.textures.download());
+          case '/api/profiles/switch': return send(res, 200, app.profiles.switchTo(body.name));
+          case '/api/profiles/create': return send(res, 200, app.profiles.create(body.name, body.copyFrom));
+          case '/api/profiles/rename': return send(res, 200, app.profiles.rename(body.from, body.to));
+          case '/api/profiles/delete': return send(res, 200, app.profiles.remove(body.name));
           case '/api/rules':
             try { return send(res, 200, app.saveRules(body.rules)); } catch (e) { return send(res, 400, { error: e.message }); }
           case '/api/pause': app.engine.setPaused(!!body.paused); return send(res, 200, { ok: true });
@@ -97,7 +125,7 @@ export function startDashboard({ host, port }, app) {
       }
       send(res, 404, { error: 'Not found' });
     } catch (err) {
-      send(res, 500, { error: err.message });
+      send(res, err.message === 'Body too large' ? 413 : 400, { error: err.message });
     }
   });
 

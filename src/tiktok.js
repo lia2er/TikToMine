@@ -4,6 +4,7 @@
 
 import { EventEmitter } from 'node:events';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
+import { imageUrl } from './giftimages.js';
 
 export function normalizeUser(u) {
   return {
@@ -81,7 +82,15 @@ export class TikTokSource extends EventEmitter {
   giftCatalog() {
     const list = this.conn?.availableGifts;
     if (!Array.isArray(list)) return [];
-    return list.map((g) => ({ name: g.name, diamonds: Number(g.diamond_count ?? g.diamondCount ?? 0) })).filter((g) => g.name);
+    return list
+      .map((g) => ({ name: g.name, diamonds: Number(g.diamond_count ?? g.diamondCount ?? 0), image: imageUrl(g.image || g.icon) }))
+      .filter((g) => g.name);
+  }
+
+  /** Where TikTok serves this gift's picture, if we have seen it in the gift list or a gift event. */
+  giftImageUrl(name) {
+    const key = String(name || '').toLowerCase();
+    return this.seenGifts.get(key)?.image || this.giftCatalog().find((g) => g.name.toLowerCase() === key)?.image || null;
   }
 
   configure(cfg) {
@@ -185,7 +194,9 @@ export class TikTokSource extends EventEmitter {
         count,
       };
       // Remember real gift names, so the rule editor can offer them.
-      this.seenGifts.set(gift.name.toLowerCase(), { name: gift.name, diamonds: gift.diamonds });
+      const image = imageUrl(g.image) || imageUrl(ext.image);
+      this.seenGifts.set(gift.name.toLowerCase(), { name: gift.name, diamonds: gift.diamonds, image });
+      if (image) this.emit('giftImage', { name: gift.name, url: image });
       emit({ type: 'gift', user: normalizeUser(msg.user), gift });
     }));
 

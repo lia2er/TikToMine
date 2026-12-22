@@ -40,10 +40,20 @@ dashboard:
   host: 127.0.0.1         # keep 127.0.0.1 unless you know you need otherwise
   port: 8787              # open http://127.0.0.1:8787 in your browser
 
+# Pictures for the dashboard's Preview tab come from your own Minecraft installation
+# (official launcher or Prism Launcher), found automatically. Only set this if yours
+# is somewhere else, e.g. "C:/Games/MC/versions/1.21.11/1.21.11.jar".
+textures:
+  jar: ""
+
 # ─────────────────────────────────────────────────────────────────────────────
 #  RULES
 #
 #  Easiest: edit these in the dashboard's "Rule editor" tab (http://127.0.0.1:8787).
+#
+#  PROFILES: the rules below are the "Default" profile. Other profiles (made in the
+#  dashboard's profile menu) are saved in the "profiles" folder next to this file,
+#  one .yml file each. The settings above are shared by all profiles.
 #  It writes this section for you. If you prefer editing by hand:
 #
 #  Every rule has:
