@@ -147,6 +147,14 @@ function around(i, n, distance) {
   return `~${r(Math.cos(a) * distance)} ~ ~${r(Math.sin(a) * distance)}`;
 }
 
+/** An error the bridge and the dashboard can show in the user's language (see i18n.js). */
+function coded(code, message, vars) {
+  const err = new Error(message);
+  err.code = code;
+  err.vars = vars;
+  return err;
+}
+
 /** @returns {string | string[] | {wait:number}} */
 export function compileAction(a) {
   const t = a?.type;
@@ -210,11 +218,11 @@ export function compileAction(a) {
       return { wait: num(a.seconds, 2, 0.1, 600) };
     case 'command': {
       const lines = String(a.command ?? '').split(/\r?\n/).map((l) => l.trim().replace(/^\//, '')).filter(Boolean);
-      if (lines.length === 0) throw new Error('A custom command action is empty');
+      if (lines.length === 0) throw coded('action.empty', 'A custom command action is empty');
       return lines.length === 1 ? lines[0] : lines;
     }
     default:
-      throw new Error(`Unknown action type "${t}"`);
+      throw coded('action.unknown', `Unknown action type "${t}"`, { type: t });
   }
 }
 
@@ -228,8 +236,12 @@ export function commandsToActions(commands) {
   });
 }
 
-export function defaultAction(type) {
+/** A new action with default settings; t (from i18n.js) translates the default texts. */
+export function defaultAction(type, t) {
   const a = { type };
-  for (const f of ACTION_TYPES[type].fields) a[f.key] = f.default;
+  for (const f of ACTION_TYPES[type].fields) {
+    const key = `default.${type}.${f.key}`;
+    a[f.key] = t?.has?.(key) ? t(key) : f.default;
+  }
   return a;
 }

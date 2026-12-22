@@ -3,6 +3,7 @@
 
 import { EventEmitter } from 'node:events';
 import { render, safeName } from './template.js';
+import { tr } from './messages.js';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -36,7 +37,7 @@ export class Engine extends EventEmitter {
 
   setPaused(paused) {
     this.paused = paused;
-    this.log('warn', paused ? 'Paused: commands will wait in the queue' : 'Resumed');
+    this.log('warn', paused ? tr('engine.paused') : tr('engine.resumed'));
     if (!paused) this._pump();
   }
 
@@ -175,7 +176,7 @@ export class Engine extends EventEmitter {
   _fire(rule, e, times) {
     const cap = this.config.queue.maxRepeat;
     if (times > cap) {
-      this.log('warn', `"${rule.name}" wanted to run ${times}x, capped at queue.maxRepeat=${cap}`);
+      this.log('warn', tr('engine.capped', { rule: rule.name, times, cap }));
       times = cap;
     }
     this.log('info', `▶ ${rule.name} ← ${describe(e)}${times > 1 ? ` ×${times}` : ''}`);
@@ -201,7 +202,7 @@ export class Engine extends EventEmitter {
     if (this.queue.length >= max) {
       this.queue.shift();
       this.stats.commandsDropped++;
-      if (this.stats.commandsDropped % 50 === 1) this.log('warn', `Command queue full (${max}); dropping oldest commands`);
+      if (this.stats.commandsDropped % 50 === 1) this.log('warn', tr('engine.queueFull', { max }));
     }
     this.queue.push({ cmd, source });
     this._pump();
@@ -210,7 +211,7 @@ export class Engine extends EventEmitter {
   clearQueue() {
     const n = this.queue.length;
     this.queue = [];
-    this.log('warn', `Cleared ${n} queued command(s)`);
+    this.log('warn', tr('engine.cleared', { n }));
     return n;
   }
 
@@ -256,16 +257,16 @@ export function looksLikeError(reply) {
 }
 
 export function describe(e) {
-  const who = e.user?.nickname || e.user?.uniqueId || 'viewer';
+  const who = e.user?.nickname || e.user?.uniqueId || tr('ev.viewer');
   switch (e.type) {
-    case 'gift': return `${who} sent ${e.gift.count}× ${e.gift.name} (${e.gift.diamonds} coin${e.gift.diamonds === 1 ? "" : "s"} each)`;
-    case 'comment': return `${who}: ${e.comment}`;
-    case 'like': return `${who} liked ×${e.likes}`;
-    case 'follow': return `${who} followed`;
-    case 'share': return `${who} shared the stream`;
-    case 'join': return `${who} joined`;
-    case 'subscribe': return `${who} subscribed`;
-    case 'connected': return 'connected to the LIVE';
+    case 'gift': return tr('ev.gift', { who, count: e.gift.count, gift: e.gift.name, n: e.gift.diamonds });
+    case 'comment': return tr('ev.comment', { who, comment: e.comment });
+    case 'like': return tr('ev.like', { who, n: e.likes });
+    case 'follow':
+    case 'share':
+    case 'join':
+    case 'subscribe': return tr(`ev.${e.type}`, { who });
+    case 'connected': return tr('ev.connected');
     default: return e.type;
   }
 }

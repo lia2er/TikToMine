@@ -4,6 +4,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { tr } from './messages.js';
 
 const TYPES = { png: 'image/png', webp: 'image/webp', jpg: 'image/jpeg', gif: 'image/gif' };
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -48,8 +49,8 @@ export class GiftImages {
 
   save(name, buf) {
     const ext = sniffImage(buf);
-    if (!ext) throw new Error('That file is not a PNG, WebP, JPEG or GIF picture');
-    if (buf.length > MAX_BYTES) throw new Error('Pictures can be at most 2 MB');
+    if (!ext) throw new Error(tr('pic.notImage'));
+    if (buf.length > MAX_BYTES) throw new Error(tr('pic.tooBig'));
     fs.mkdirSync(this.dir, { recursive: true });
     const slug = giftSlug(name);
     for (const e of Object.keys(TYPES)) fs.rmSync(path.join(this.dir, `${slug}.${e}`), { force: true });
@@ -76,10 +77,10 @@ export class GiftImages {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const buf = Buffer.from(await res.arrayBuffer());
         this.save(name, buf);
-        this.log('info', `Saved the picture of the "${name}" gift for previews`);
+        this.log('info', tr('pic.saved', { name }));
       } catch (err) {
         this.failed.set(slug, Date.now());
-        this.log('warn', `Could not download the picture of the "${name}" gift: ${err.message}`);
+        this.log('warn', tr('pic.failed', { name, error: err.message }));
       } finally {
         this.pending.delete(slug);
       }

@@ -8,6 +8,8 @@ import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import crypto from 'node:crypto';
+import { tr } from './messages.js';
+import { BUILTIN_NAMES } from '../public/mcnames.js';
 
 // ── Minimal zip reader (reads only the directory up front, files on demand) ──────────────
 
@@ -24,7 +26,7 @@ export class ZipFile {
     for (let i = tailLen - 22; i >= 0; i--) {
       if (tail.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
     }
-    if (eocd < 0) throw new Error(`${path.basename(file)} is not a zip/jar file`);
+    if (eocd < 0) throw new Error(tr('tex.notZip', { file: path.basename(file) }));
     const count = tail.readUInt16LE(eocd + 10);
     const cdSize = tail.readUInt32LE(eocd + 12);
     const cdOffset = tail.readUInt32LE(eocd + 16);
@@ -91,7 +93,58 @@ function launcherDirs() {
       prismLibs(path.join(mac, 'PrismLauncher')),
       prismLibs(path.join(xdg, 'multimc')),
     ],
+    // <dir>/indexes/*.json + <dir>/objects/xx/<hash>: game assets, including every language file
+    assets: [
+      path.join(home, '.minecraft', 'assets'),
+      path.join(appdata, '.minecraft', 'assets'),
+      path.join(mac, 'minecraft', 'assets'),
+      path.join(home, '.var', 'app', 'com.mojang.Minecraft', '.minecraft', 'assets'),
+      path.join(xdg, 'PrismLauncher', 'assets'),
+      path.join(home, '.var', 'app', 'org.prismlauncher.PrismLauncher', 'data', 'PrismLauncher', 'assets'),
+      path.join(appdata, 'PrismLauncher', 'assets'),
+      path.join(mac, 'PrismLauncher', 'assets'),
+      path.join(xdg, 'multimc', 'assets'),
+    ],
   };
+}
+
+const LANG_FILES = { en: 'en_us', uk: 'uk_ua' };
+const NAME_KEY = /^(entity|item|block|effect)\.minecraft\.([a-z0-9_]+)$/;
+
+/** The names we need from a game language file: mobs, items/blocks and effects. */
+export function namesFromLangFile(json) {
+  const out = { mob: {}, item: {}, effect: {} };
+  const blocks = {};
+  for (const [k, v] of Object.entries(json || {})) {
+    const m = NAME_KEY.exec(k);
+    if (!m || typeof v !== 'string') continue;
+    if (m[1] === 'entity') out.mob[m[2]] = v;
+    else if (m[1] === 'effect') out.effect[m[2]] = v;
+    else if (m[1] === 'item') out.item[m[2]] = v;
+    else blocks[m[2]] = v;
+  }
+  out.item = { ...blocks, ...out.item };
+  return out;
+}
+
+/** A language file from a launcher's downloaded assets (newest asset index first). */
+function langFromLauncherAssets(file, dirs) {
+  const key = `minecraft/lang/${file}.json`;
+  for (const dir of dirs) {
+    const indexes = safeReaddir(path.join(dir, 'indexes'))
+      .filter((f) => f.isFile() && f.name.endsWith('.json'))
+      .map((f) => path.join(dir, 'indexes', f.name))
+      .sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs);
+    for (const idx of indexes) {
+      try {
+        const hash = JSON.parse(fs.readFileSync(idx, 'utf8')).objects?.[key]?.hash;
+        if (!hash) continue;
+        const obj = path.join(dir, 'objects', hash.slice(0, 2), hash);
+        if (fs.existsSync(obj)) return JSON.parse(fs.readFileSync(obj, 'utf8'));
+      } catch { /* broken index or file, try the next */ }
+    }
+  }
+  return null;
 }
 
 function safeReaddir(dir) {
@@ -109,15 +162,15 @@ export function findClientJars(cacheDir) {
   };
   const dirs = launcherDirs();
   for (const d of dirs.versions) {
-    for (const v of safeReaddir(d)) if (v.isDirectory()) add(path.join(d, v.name, `${v.name}.jar`), v.name, 'Minecraft Launcher');
+    for (const v of safeReaddir(d)) if (v.isDirectory()) add(path.join(d, v.name, `${v.name}.jar`), v.name, 'launcher');
   }
   for (const d of dirs.libraries) {
-    for (const v of safeReaddir(d)) if (v.isDirectory()) add(path.join(d, v.name, `minecraft-${v.name}-client.jar`), v.name, 'Prism/MultiMC');
+    for (const v of safeReaddir(d)) if (v.isDirectory()) add(path.join(d, v.name, `minecraft-${v.name}-client.jar`), v.name, 'prism');
   }
   if (cacheDir) {
     for (const f of safeReaddir(cacheDir)) {
       const m = /^client-(.+)\.jar$/.exec(f.name);
-      if (m) add(path.join(cacheDir, f.name), m[1], 'downloaded from Mojang');
+      if (m) add(path.join(cacheDir, f.name), m[1], 'mojang');
     }
   }
   return found.sort((a, b) => b.mtime - a.mtime);
@@ -149,6 +202,7 @@ export class Textures {
     this.zip = null;
     this.info = null;
     this.cache = new Map();
+    this.namesCache = new Map();
     this.downloading = null;
     this.lastError = null;
   }
@@ -157,7 +211,7 @@ export class Textures {
   open() {
     if (this.zip) return true;
     const candidates = this.explicitJar
-      ? [{ file: this.explicitJar, version: '?', source: 'config textures.jar' }]
+      ? [{ file: this.explicitJar, version: '?', source: 'config' }]
       : findClientJars(this.cacheDir);
     for (const c of candidates) {
       try {
@@ -215,6 +269,61 @@ export class Textures {
     return png;
   }
 
+  /**
+   * Mob, item and effect names in a language: the game's own language file when it is on this
+   * computer (or was downloaded), with the built-in list for the editor's menus underneath.
+   */
+  names(lang) {
+    const l = LANG_FILES[lang] ? lang : 'en';
+    if (this.namesCache.has(l)) return this.namesCache.get(l);
+    let json = null;
+    const cached = path.join(this.cacheDir, 'lang', `${LANG_FILES[l]}.json`);
+    try { json = JSON.parse(fs.readFileSync(cached, 'utf8')); } catch { /* not downloaded */ }
+    if (!json && l === 'en' && this.open()) {
+      try { json = JSON.parse(this.zip.read('assets/minecraft/lang/en_us.json')?.toString('utf8') || 'null'); } catch { /* no lang file in jar */ }
+    }
+    if (!json) json = langFromLauncherAssets(LANG_FILES[l], launcherDirs().assets);
+    const builtin = BUILTIN_NAMES[l];
+    const game = json ? namesFromLangFile(json) : { mob: {}, item: {}, effect: {} };
+    const result = {
+      source: json ? 'game' : 'builtin',
+      mob: { ...builtin.mob, ...game.mob },
+      item: { ...builtin.item, ...game.item },
+      effect: { ...builtin.effect, ...game.effect },
+    };
+    this.namesCache.set(l, result);
+    return result;
+  }
+
+  /** Downloads only the game's names in one language (a few hundred KB), without the whole jar. */
+  async downloadNames(lang) {
+    const file = LANG_FILES[lang];
+    if (!file) return { ok: false, error: 'language' };
+    try {
+      const manifest = await getJson('https://piston-meta.mojang.com/mc/game/version_manifest_v2.json');
+      const entry = manifest.versions.find((v) => v.id === manifest.latest.release);
+      await this._downloadLang(await getJson(entry.url), file);
+      return { ok: true, source: this.names(lang).source };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  }
+
+  /** Saves one of the game's language files (they are not in the jar) from Mojang into the cache. */
+  async _downloadLang(meta, file) {
+    const index = await getJson(meta.assetIndex.url);
+    const hash = index.objects?.[`minecraft/lang/${file}.json`]?.hash;
+    if (!hash) return;
+    const res = await fetch(`https://resources.download.minecraft.net/${hash.slice(0, 2)}/${hash}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const buf = Buffer.from(await res.arrayBuffer());
+    if (crypto.createHash('sha1').update(buf).digest('hex') !== hash) throw new Error(tr('tex.damaged'));
+    JSON.parse(buf.toString('utf8'));
+    fs.mkdirSync(path.join(this.cacheDir, 'lang'), { recursive: true });
+    fs.writeFileSync(path.join(this.cacheDir, 'lang', `${file}.json`), buf);
+    this.namesCache.clear();
+  }
+
   /** Downloads the official client jar of the latest release from Mojang into the cache. */
   download() {
     if (this.downloading) return this.downloading;
@@ -226,10 +335,10 @@ export class Textures {
         const meta = await getJson(entry.url);
         const { url, sha1 } = meta.downloads.client;
         const res = await fetch(url);
-        if (!res.ok) throw new Error(`Mojang download failed: HTTP ${res.status}`);
+        if (!res.ok) throw new Error(tr('tex.httpFailed', { status: res.status }));
         const buf = Buffer.from(await res.arrayBuffer());
         const got = crypto.createHash('sha1').update(buf).digest('hex');
-        if (got !== sha1) throw new Error('Downloaded file is damaged (checksum mismatch); try again');
+        if (got !== sha1) throw new Error(tr('tex.damaged'));
         fs.mkdirSync(this.cacheDir, { recursive: true });
         const file = path.join(this.cacheDir, `client-${id}.jar`);
         fs.writeFileSync(`${file}.part`, buf);
@@ -237,7 +346,10 @@ export class Textures {
         this.zip?.close();
         this.zip = null;
         this.cache.clear();
+        this.namesCache.clear();
         this.open();
+        // The Ukrainian names live outside the jar, in the game's assets. Nice to have, not required.
+        await this._downloadLang(meta, 'uk_ua').catch(() => {});
         return { ok: true, version: id };
       } catch (err) {
         this.lastError = err.message;

@@ -2,9 +2,12 @@
 Type=Application
 Name=TikTok Minecraft Bridge
 GenericName=TikTok LIVE to Minecraft
+GenericName[uk]=TikTok LIVE у Minecraft
 Comment=Turn TikTok LIVE gifts, comments and likes into Minecraft commands
+Comment[uk]=Перетворює подарунки, коментарі та вподобайки з TikTok LIVE на команди Minecraft
 Exec=tiktok-mc-bridge
 Icon=tiktok-mc-bridge
 Terminal=false
 Categories=Game;Utility;
 Keywords=tiktok;minecraft;rcon;stream;live;
+Keywords[uk]=tiktok;minecraft;rcon;стрім;ефір;подарунки;

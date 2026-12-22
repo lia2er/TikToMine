@@ -10,7 +10,7 @@
     --text: #e6e8ec; --muted: #8b93a3; --accent: #4fd1a5; --warn: #f0b44c; --err: #f06a6a; --info: #6fb3ff; --pink: #fe2c55;
   }
   * { box-sizing: border-box; }
-  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  body { margin: 0; display: flex; flex-direction: column; height: 100vh; font: 14px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: var(--bg); color: var(--text); }
   header { display: flex; align-items: center; gap: 12px; padding: 10px 20px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
   header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; }
   .tabs { display: flex; gap: 4px; background: var(--panel); padding: 3px; border-radius: 8px; border: 1px solid var(--line); }
@@ -20,8 +20,13 @@
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
   .dot.ok { background: var(--accent); } .dot.warn { background: var(--warn); } .dot.err { background: var(--err); }
   .spacer { flex: 1; }
-  main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; padding: 16px 20px; height: calc(100vh - 56px); }
-  @media (max-width: 900px) { main { grid-template-columns: 1fr; height: auto; } }
+  main { display: grid; grid-template-columns: minmax(340px, 420px) 1fr; gap: 16px; padding: 16px 20px; flex: 1; min-height: 0; }
+  header { gap: 8px; padding: 8px 16px; }
+  header h1 { font-size: 15px; margin-right: 4px; }
+  header > button, header .profile button, header select { padding: 5px 9px; font-size: 13px; }
+  header .tabs button { padding: 4px 11px; font-size: 13.5px; }
+  header .pill { font-size: 12.5px; padding: 4px 9px; }
+  @media (max-width: 900px) { body { height: auto; } main { grid-template-columns: 1fr; } }
   .col { display: flex; flex-direction: column; gap: 16px; min-height: 0; overflow: auto; }
   section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
   section h2 { margin: 0 0 10px; font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 600; }
@@ -48,6 +53,7 @@
   .profile { display: inline-flex; align-items: center; gap: 6px; }
   .profile select { width: auto; max-width: 200px; padding: 5px 8px; font-weight: 600; }
   .profile button { padding: 5px 9px; }
+  select.lang { width: auto; padding: 5px 8px; }
   dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 18px; width: min(460px, 92vw); }
   dialog::backdrop { background: rgba(0,0,0,.55); }
   dialog h3 { margin: 0 0 12px; font-size: 16px; }
@@ -133,86 +139,87 @@
 <body>
 <header>
   <h1>TikTok → Minecraft</h1>
-  <div class="tabs"><button id="tabLive" class="on">Live</button><button id="tabEditor">Rule editor</button><button id="tabPreview">Preview</button></div>
-  <span class="profile" title="Rule profile: each profile is its own set of rules">
-    <select id="profileSel" aria-label="Rule profile"></select>
-    <button id="profilesBtn" title="Create, copy, rename or delete profiles">Profiles…</button>
+  <div class="tabs"><button id="tabLive" class="on" data-i18n="tab.live">Live</button><button id="tabEditor" data-i18n="tab.editor">Rule editor</button><button id="tabPreview" data-i18n="tab.preview">Preview</button></div>
+  <span class="profile" data-i18n-title="profile.title">
+    <select id="profileSel" data-i18n-aria="profile.title"></select>
+    <button id="profilesBtn" data-i18n="profile.manage" data-i18n-title="profile.manageTitle">Profiles…</button>
   </span>
   <span class="pill"><span class="dot" id="ttDot"></span><span id="ttText">TikTok…</span></span>
   <span class="pill"><span class="dot" id="mcDot"></span><span id="mcText">Minecraft…</span></span>
-  <span class="pill">Queue <b id="queue">0</b></span>
+  <span class="pill"><span data-i18n="status.queue">Queue</span> <b id="queue">0</b></span>
   <span class="spacer"></span>
-  <button id="pauseBtn">Pause</button>
-  <button id="clearBtn" title="Throw away commands that are waiting to be sent">Clear queue</button>
-  <button id="quitBtn" title="Stop the bridge">Quit</button>
+  <select id="langSel" class="lang" title="Language / Мова" aria-label="Language / Мова"></select>
+  <button id="pauseBtn" data-i18n="btn.pause">Pause</button>
+  <button id="clearBtn" data-i18n="btn.clearQueue" data-i18n-title="btn.clearQueueTitle">Clear queue</button>
+  <button id="quitBtn" data-i18n="btn.quit" data-i18n-title="btn.quitTitle">Quit</button>
 </header>
 
 <!-- ───────────── LIVE ───────────── -->
 <main id="liveView">
   <div class="col">
     <section>
-      <h2>This stream</h2>
+      <h2 data-i18n="live.stream">This stream</h2>
       <div class="stats">
-        <div class="stat"><b id="sGifts">0</b><span>gifts</span></div>
-        <div class="stat"><b id="sDiamonds">0</b><span>coins</span></div>
-        <div class="stat"><b id="sLikes">0</b><span>likes</span></div>
-        <div class="stat"><b id="sComments">0</b><span>comments</span></div>
-        <div class="stat"><b id="sFollows">0</b><span>follows</span></div>
-        <div class="stat"><b id="sShares">0</b><span>shares</span></div>
-        <div class="stat"><b id="sViewers">0</b><span>viewers</span></div>
-        <div class="stat"><b id="sSent">0</b><span>commands</span></div>
+        <div class="stat"><b id="sGifts">0</b><span data-i18n="stat.gifts">gifts</span></div>
+        <div class="stat"><b id="sDiamonds">0</b><span data-i18n="stat.coins">coins</span></div>
+        <div class="stat"><b id="sLikes">0</b><span data-i18n="stat.likes">likes</span></div>
+        <div class="stat"><b id="sComments">0</b><span data-i18n="stat.comments">comments</span></div>
+        <div class="stat"><b id="sFollows">0</b><span data-i18n="stat.follows">follows</span></div>
+        <div class="stat"><b id="sShares">0</b><span data-i18n="stat.shares">shares</span></div>
+        <div class="stat"><b id="sViewers">0</b><span data-i18n="stat.viewers">viewers</span></div>
+        <div class="stat"><b id="sSent">0</b><span data-i18n="stat.commands">commands</span></div>
       </div>
     </section>
 
     <section>
-      <h2>Simulate a TikTok event</h2>
+      <h2 data-i18n="sim.title">Simulate a TikTok event</h2>
       <div class="row">
         <div>
-          <label for="simType">Event</label>
+          <label for="simType" data-i18n="sim.event">Event</label>
           <select id="simType">
-            <option value="gift">Gift</option><option value="comment">Comment</option><option value="like">Likes</option>
-            <option value="follow">Follow</option><option value="share">Share</option><option value="join">Join</option>
-            <option value="subscribe">Subscribe</option>
+            <option value="gift" data-i18n="ev.gift">Gift</option><option value="comment" data-i18n="ev.comment">Comment</option><option value="like" data-i18n="ev.like">Likes</option>
+            <option value="follow" data-i18n="ev.follow">Follow</option><option value="share" data-i18n="ev.share">Share</option><option value="join" data-i18n="ev.join">Join</option>
+            <option value="subscribe" data-i18n="ev.subscribe">Subscribe</option>
           </select>
         </div>
-        <div><label for="simUser">Viewer</label><input id="simUser" value="test_viewer"></div>
+        <div><label for="simUser" data-i18n="sim.viewer">Viewer</label><input id="simUser" value="test_viewer"></div>
       </div>
       <div id="fGift">
         <div class="row">
-          <div><label for="simGift">Gift name</label><input id="simGift" list="giftList" value="Rose"></div>
-          <div style="flex:.45"><label for="simCount">Count</label><input id="simCount" type="number" min="1" value="1"></div>
-          <div style="flex:.55"><label for="simDiamonds">Coins each</label><input id="simDiamonds" type="number" min="0" placeholder="auto"></div>
+          <div><label for="simGift" data-i18n="sim.giftName">Gift name</label><input id="simGift" list="giftList" value="Rose"></div>
+          <div style="flex:.45"><label for="simCount" data-i18n="sim.count">Count</label><input id="simCount" type="number" min="1" value="1"></div>
+          <div style="flex:.55"><label for="simDiamonds" data-i18n="sim.coinsEach">Coins each</label><input id="simDiamonds" type="number" min="0" placeholder="auto" data-i18n-ph="sim.auto"></div>
         </div>
       </div>
-      <div id="fComment" class="hidden"><label for="simComment">Comment</label><input id="simComment" value="!tnt"></div>
-      <div id="fLike" class="hidden"><label for="simLikes">Likes</label><input id="simLikes" type="number" min="1" value="15"></div>
-      <div class="buttons"><button class="primary" id="simBtn">Send test event</button></div>
+      <div id="fComment" class="hidden"><label for="simComment" data-i18n="sim.comment">Comment</label><input id="simComment" value="!tnt"></div>
+      <div id="fLike" class="hidden"><label for="simLikes" data-i18n="sim.likes">Likes</label><input id="simLikes" type="number" min="1" value="15"></div>
+      <div class="buttons"><button class="primary" id="simBtn" data-i18n="sim.send">Send test event</button></div>
       <div class="hint" id="simResult"></div>
     </section>
 
     <section>
-      <h2>Run a Minecraft command</h2>
-      <div class="row"><input id="cmd" placeholder="say hello from the bridge"><button id="cmdBtn" style="flex:0">Run</button></div>
+      <h2 data-i18n="cmd.title">Run a Minecraft command</h2>
+      <div class="row"><input id="cmd" placeholder="say hello from the bridge" data-i18n-ph="cmd.placeholder"><button id="cmdBtn" style="flex:0" data-i18n="cmd.run">Run</button></div>
     </section>
 
     <section>
-      <h2>Rules</h2>
+      <h2 data-i18n="rules.title">Rules</h2>
       <div class="rules" id="rules"></div>
-      <div class="hint">Change rules in the <a href="#" id="toEditor" style="color:var(--accent)">Rule editor</a>, or in <code id="cfgPath">config.yml</code>.
-        <a href="#" id="resetLink" style="color:var(--muted)">Reset cooldowns &amp; counters</a></div>
+      <div class="hint"><span data-i18n="rules.changeIn">Change rules in the</span> <a href="#" id="toEditor" style="color:var(--accent)" data-i18n="rules.editorLink">Rule editor</a><span data-i18n="rules.orIn">, or in</span> <code id="cfgPath">config.yml</code>.
+        <a href="#" id="resetLink" style="color:var(--muted)" data-i18n="rules.reset">Reset cooldowns &amp; counters</a></div>
     </section>
   </div>
 
   <div class="col">
     <section class="logwrap">
-      <h2>Live log</h2>
+      <h2 data-i18n="log.title">Live log</h2>
       <div class="filters">
-        <label><input type="checkbox" data-k="tiktok" checked> TikTok events</label>
-        <label><input type="checkbox" data-k="command" checked> Commands</label>
-        <label><input type="checkbox" data-k="log" checked> Bridge messages</label>
-        <label><input type="checkbox" id="showLikes"> likes &amp; joins</label>
+        <label><input type="checkbox" data-k="tiktok" checked> <span data-i18n="log.tiktok">TikTok events</span></label>
+        <label><input type="checkbox" data-k="command" checked> <span data-i18n="log.commands">Commands</span></label>
+        <label><input type="checkbox" data-k="log" checked> <span data-i18n="log.bridge">Bridge messages</span></label>
+        <label><input type="checkbox" id="showLikes"> <span data-i18n="log.likes">likes &amp; joins</span></label>
         <span class="spacer"></span>
-        <button id="clearLog">Clear</button>
+        <button id="clearLog" data-i18n="log.clear">Clear</button>
       </div>
       <div id="log"></div>
     </section>
@@ -223,18 +230,18 @@
 <main id="editorView" class="hidden">
   <div class="col">
     <section>
-      <h2>Rules <span style="text-transform:none;letter-spacing:0">(top to bottom)</span></h2>
+      <h2><span data-i18n="ed.rules">Rules</span> <span style="text-transform:none;letter-spacing:0" data-i18n="ed.order">(top to bottom)</span></h2>
       <div class="rlist" id="rlist"></div>
-      <div class="buttons"><button class="primary" id="addRule">+ New rule</button></div>
-      <div class="hint">Every rule that matches runs, unless a rule above it has “stop here” on.</div>
+      <div class="buttons"><button class="primary" id="addRule" data-i18n="ed.new">+ New rule</button></div>
+      <div class="hint" data-i18n="ed.orderHint">Every rule that matches runs, unless a rule above it has “stop here” on.</div>
     </section>
   </div>
   <div class="col" id="editCol">
     <div id="editor"></div>
     <div class="savebar">
-      <span class="msg" id="saveMsg">No changes</span>
-      <button id="discardBtn">Discard changes</button>
-      <button class="primary" id="saveBtn">Save &amp; apply</button>
+      <span class="msg" id="saveMsg"></span>
+      <button id="discardBtn" data-i18n="save.discard">Discard changes</button>
+      <button class="primary" id="saveBtn" data-i18n="save.apply">Save &amp; apply</button>
     </div>
   </div>
 </main>
@@ -243,46 +250,47 @@
 <main id="previewView" class="hidden">
   <div class="col">
     <section>
-      <h2>Preview of the rules</h2>
-      <div class="hint" style="margin-top:0">Made automatically from the rules of the current profile. It updates when you save rules or switch profiles.</div>
-      <label for="pvTitle">Title (optional)</label>
-      <input id="pvTitle" placeholder="e.g. Send a gift to mess with me!">
+      <h2 data-i18n="pv.title">Preview of the rules</h2>
+      <div class="hint" style="margin-top:0" data-i18n="pv.hint">Made automatically from the rules of the current profile. It updates when you save rules or switch profiles.</div>
+      <label for="pvTitle" data-i18n="pv.titleLabel">Title (optional)</label>
+      <input id="pvTitle" placeholder="e.g. Send a gift to mess with me!" data-i18n-ph="pv.titlePh">
       <div class="row">
-        <div><label for="pvCols">Columns</label><select id="pvCols"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
-        <div><label for="pvWidth">Width (px)</label><input id="pvWidth" type="number" min="240" max="3000" step="10" value="900"></div>
-        <div><label for="pvScale">Size</label><select id="pvScale"><option value="0.75">Small</option><option value="1" selected>Normal</option><option value="1.25">Large</option><option value="1.5">Huge</option></select></div>
+        <div><label for="pvCols" data-i18n="pv.cols">Columns</label><select id="pvCols"><option>1</option><option selected>2</option><option>3</option><option>4</option></select></div>
+        <div><label for="pvWidth" data-i18n="pv.width">Width (px)</label><input id="pvWidth" type="number" min="240" max="3000" step="10" value="900"></div>
+        <div><label for="pvScale" data-i18n="pv.size">Size</label><select id="pvScale"><option value="0.75" data-i18n="pv.size.small">Small</option><option value="1" selected data-i18n="pv.size.normal">Normal</option><option value="1.25" data-i18n="pv.size.large">Large</option><option value="1.5" data-i18n="pv.size.huge">Huge</option></select></div>
       </div>
       <div class="row">
-        <div><label for="pvBg">Background</label><select id="pvBg"><option value="transparent">Transparent</option><option value="dark">Dark</option></select></div>
-        <div><label for="pvOpacity">Card opacity</label><select id="pvOpacity"><option value="1">100%</option><option value="0.85" selected>85%</option><option value="0.6">60%</option><option value="0.35">35%</option><option value="0">None</option></select></div>
+        <div><label for="pvBg" data-i18n="pv.bg">Background</label><select id="pvBg"><option value="transparent" data-i18n="pv.bg.transparent">Transparent</option><option value="dark" data-i18n="pv.bg.dark">Dark</option></select></div>
+        <div><label for="pvOpacity" data-i18n="pv.opacity">Card opacity</label><select id="pvOpacity"><option value="1">100%</option><option value="0.85" selected>85%</option><option value="0.6">60%</option><option value="0.35">35%</option><option value="0" data-i18n="pv.opacity.none">None</option></select></div>
       </div>
-      <label>Show</label>
+      <label data-i18n="pv.show">Show</label>
       <div class="checks">
-        <label><input type="checkbox" id="pvCoins" checked> Coin values of gifts</label>
-        <label><input type="checkbox" id="pvNames"> Rule names</label>
-        <label><input type="checkbox" id="pvMinor"> Messages and sounds too</label>
+        <label><input type="checkbox" id="pvCoins" checked> <span data-i18n="pv.coins">Coin values of gifts</span></label>
+        <label><input type="checkbox" id="pvNames"> <span data-i18n="pv.names">Rule names</span></label>
+        <label><input type="checkbox" id="pvMinor"> <span data-i18n="pv.minor">Messages and sounds too</span></label>
       </div>
-      <label>Events to include</label>
+      <label data-i18n="pv.kinds">Events to include</label>
       <div class="checks" id="pvKinds"></div>
       <div class="buttons">
-        <button class="primary" id="pvDownload">Download PNG</button>
-        <button id="pvCopy">Copy image</button>
+        <button class="primary" id="pvDownload" data-i18n="pv.download">Download PNG</button>
+        <button id="pvCopy" data-i18n="pv.copy">Copy image</button>
       </div>
       <div class="hint" id="pvMsg"></div>
     </section>
     <section>
-      <h2>OBS overlay</h2>
-      <div class="hint" style="margin-top:0">Add a <b>Browser</b> source in OBS with this address. It stays up to date by itself while the bridge runs.</div>
-      <div class="obsurl" style="margin-top:8px"><input id="pvUrl" readonly><button id="pvUrlCopy">Copy</button></div>
-      <div class="hint">Set the source's width to the width above. Hide a rule from previews with <code>hideInPreview: true</code>.</div>
+      <h2 data-i18n="pv.obs">OBS overlay</h2>
+      <div class="hint" style="margin-top:0" data-i18n-html="pv.obsHint">Add a <b>Browser</b> source in OBS with this address. It stays up to date by itself while the bridge runs.</div>
+      <div class="obsurl" style="margin-top:8px"><input id="pvUrl" readonly><button id="pvUrlCopy" data-i18n="pv.copyBtn">Copy</button></div>
+      <div class="hint" data-i18n-html="pv.obsHint2">Set the source's width to the width above. Hide a rule from previews with <code>hideInPreview: true</code>.</div>
+      <div class="hint" data-i18n="pv.obsLang">The overlay uses the language chosen at the top of the dashboard.</div>
     </section>
     <section>
-      <h2>Minecraft pictures</h2>
-      <div id="texStatus" class="notice">Checking…</div>
+      <h2 data-i18n="pv.mcPics">Minecraft pictures</h2>
+      <div id="texStatus" class="notice" data-i18n="pv.checking">Checking…</div>
     </section>
     <section>
-      <h2>Gift pictures</h2>
-      <div class="hint" style="margin-top:0">Saved automatically when the gift appears while you're live. You can also upload your own.</div>
+      <h2 data-i18n="pv.giftPics">Gift pictures</h2>
+      <div class="hint" style="margin-top:0" data-i18n="pv.giftHint">Saved automatically when the gift appears while you're live. You can also upload your own.</div>
       <div class="glist" id="giftPics" style="margin-top:8px"></div>
       <input type="file" id="giftFile" accept="image/png,image/webp,image/jpeg,image/gif" class="hidden">
     </section>
@@ -293,18 +301,18 @@
 </main>
 
 <dialog id="profilesDlg">
-  <h3>Profiles</h3>
-  <div class="hint" style="margin:0 0 10px">Each profile is its own set of rules. Your TikTok and Minecraft server settings are shared by all profiles.</div>
+  <h3 data-i18n="prof.title">Profiles</h3>
+  <div class="hint" style="margin:0 0 10px" data-i18n="prof.hint">Each profile is its own set of rules. Your TikTok and Minecraft server settings are shared by all profiles.</div>
   <div class="plist" id="plist"></div>
-  <label for="newProfile">New profile</label>
+  <label for="newProfile" data-i18n="prof.new">New profile</label>
   <div class="row">
-    <input id="newProfile" placeholder="e.g. Chaos night" maxlength="40">
-    <select id="newFrom" style="flex:0 0 150px"></select>
+    <input id="newProfile" placeholder="e.g. Chaos night" maxlength="40" data-i18n-ph="prof.newPh">
+    <select id="newFrom" style="flex:0 0 170px"></select>
   </div>
   <div class="hint" id="profileMsg"></div>
   <div class="buttons" style="justify-content:flex-end">
-    <button id="closeProfiles">Close</button>
-    <button class="primary" id="createProfile">Create</button>
+    <button id="closeProfiles" data-i18n="prof.close">Close</button>
+    <button class="primary" id="createProfile" data-i18n="prof.create">Create</button>
   </div>
 </dialog>
 
@@ -317,11 +325,52 @@
 <script type="module">
 import { ACTION_TYPES, MOBS, ITEMS, EFFECTS, SOUNDS, compileAction, commandsToActions, defaultAction } from '/actions.js';
 import { buildCards, drawPreview, giftSlug } from '/preview.js';
+import { createT, LANGUAGES } from '/i18n.js';
+
+/* ═════════════ Language ═════════════ */
+let t = createT('en');
+let mcNames = null; // Minecraft names in the current language, from the game (or the built-in list)
+const nameOf = (kind, id) => mcNames?.[kind]?.[String(id || '').toLowerCase().replace(/^minecraft:/, '')] || id;
+
+/** Translates the fixed texts in the page (data-i18n* attributes). */
+function applyStatic() {
+  document.documentElement.lang = t.lang;
+  for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
+  for (const el of document.querySelectorAll('[data-i18n-html]')) el.innerHTML = t(el.dataset.i18nHtml);
+  for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
+  for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
+  for (const el of document.querySelectorAll('[data-i18n-aria]')) el.setAttribute('aria-label', t(el.dataset.i18nAria));
+}
+
+async function loadNames() {
+  try { mcNames = await fetch(`/api/mc-names?lang=${t.lang}`).then((r) => r.json()); } catch { mcNames = null; }
+  fillList('mobs', MOBS, (v) => nameOf('mob', v));
+  fillList('items', ITEMS, (v) => nameOf('item', v));
+  fillList('effects', EFFECTS, (v) => nameOf('effect', v));
+}
+
+/** Switches every text on the page to another language, keeping unsaved edits. */
+async function useLanguage(lang) {
+  if (lang === t.lang && mcNames) return;
+  t = createT(lang);
+  $('langSel').value = lang;
+  applyStatic();
+  await loadNames();
+  rulesKey = '';
+  refresh();
+  setMsg();
+  if (loaded) { renderList(); renderEditor(); }
+  loadProfiles();
+  buildKinds();
+  loadGifts();
+  if (tab === 'preview') renderPreview(true);
+}
+
 
 const $ = (id) => document.getElementById(id);
 const post = (url, body = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
   .then(async (r) => ({ status: r.status, ...(await r.json()) }));
-const fmt = (n) => Number(n || 0).toLocaleString();
+const fmt = (n) => Number(n || 0).toLocaleString(t.lang === 'uk' ? 'uk-UA' : 'en-US');
 
 /** Tiny DOM helper: h('div', {class:'x', onclick}, 'text', childNode, ...) */
 function h(tag, attrs = {}, ...kids) {
@@ -339,13 +388,13 @@ function h(tag, attrs = {}, ...kids) {
 }
 
 const fillList = (id, values, labelOf) => { const dl = $(id); dl.innerHTML = ''; for (const v of values) dl.append(h('option', { value: typeof v === 'string' ? v : v.name, label: labelOf ? labelOf(v) : undefined })); };
-fillList('mobs', MOBS); fillList('items', ITEMS); fillList('effects', EFFECTS); fillList('sounds', SOUNDS);
+fillList('sounds', SOUNDS);
 
 let gifts = [];
 async function loadGifts() {
   try {
     gifts = (await fetch('/api/gifts').then((r) => r.json())).gifts;
-    fillList('giftList', gifts, (g) => `${g.diamonds} coin${g.diamonds === 1 ? '' : 's'}`);
+    fillList('giftList', gifts, (g) => t('coins.n', { n: g.diamonds }));
   } catch { /* offline */ }
 }
 const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
@@ -372,14 +421,16 @@ let paused = false;
 function renderState(s) {
   const tt = s.tiktok;
   $('ttDot').className = 'dot ' + (tt.state === 'connected' ? 'ok' : tt.state === 'connecting' || tt.state === 'offline mode' ? 'warn' : 'err');
-  $('ttText').textContent = tt.state === 'connected' ? `TikTok: @${tt.username}` : tt.state === 'offline mode' ? 'TikTok: offline mode' : `TikTok: ${tt.state}`;
+  $('ttText').textContent = tt.state === 'connected' ? t('tt.connected', { user: tt.username })
+    : tt.state === 'offline mode' ? t('tt.offline') : t.has(`tt.${tt.state}`) ? t(`tt.${tt.state}`) : `TikTok: ${tt.state}`;
   $('ttText').parentElement.title = tt.error || '';
   $('mcDot').className = 'dot ' + (s.rcon.connected ? 'ok' : 'err');
-  $('mcText').textContent = s.rcon.connected ? `Minecraft: ${s.rcon.host}:${s.rcon.port}` : 'Minecraft: not connected';
+  $('mcText').textContent = s.rcon.connected ? t('mc.connected', { addr: `${s.rcon.host}:${s.rcon.port}` }) : t('mc.disconnected');
   $('mcText').parentElement.title = s.rcon.error || '';
   $('queue').textContent = s.queue;
   paused = s.paused;
-  $('pauseBtn').textContent = paused ? 'Resume' : 'Pause';
+  $('pauseBtn').textContent = paused ? t('btn.resume') : t('btn.pause');
+  if (s.language && s.language !== t.lang) useLanguage(s.language);
   const st = s.stats;
   $('sGifts').textContent = fmt(st.gifts); $('sDiamonds').textContent = fmt(st.diamonds);
   $('sLikes').textContent = fmt(st.likes); $('sComments').textContent = fmt(st.comments);
@@ -397,13 +448,13 @@ function renderLiveRules(rules) {
   rulesKey = key;
   const box = $('rules');
   box.innerHTML = '';
-  if (!rules.length) box.append(h('div', { class: 'hint' }, 'No rules yet.'));
+  if (!rules.length) box.append(h('div', { class: 'hint' }, t('rules.none')));
   for (const r of rules) {
     box.append(h('div', { class: 'rule' + (r.enabled ? '' : ' off') },
-      h('span', { class: 'tag' }, r.on),
+      h('span', { class: 'tag' }, t(`ev.${r.on}`)),
       h('div', { class: 'meta' }, h('div', { class: 'name' }, r.name), h('div', { class: 'sum', title: r.summary }, r.summary)),
-      h('button', { onclick: () => { showTab('editor'); if (loaded && !dirty) select(r.index); else pendingSelect = r.index; } }, 'Edit'),
-      h('button', { onclick: () => post('/api/test-rule', { index: r.index }) }, 'Test')));
+      h('button', { onclick: () => { showTab('editor'); if (loaded && !dirty) select(r.index); else pendingSelect = r.index; } }, t('btn.edit')),
+      h('button', { onclick: () => post('/api/test-rule', { index: r.index }) }, t('btn.test'))));
   }
 }
 
@@ -434,7 +485,7 @@ $('clearLog').onclick = () => { log.innerHTML = ''; };
 const es = new EventSource('/api/events');
 es.addEventListener('tiktok', (ev) => {
   const e = JSON.parse(ev.data);
-  addLine('tiktok', 'k-tiktok', (e.simulated ? '[test] ' : '') + e.text, '', e.time, e.type === 'like' || e.type === 'join');
+  addLine('tiktok', 'k-tiktok', (e.simulated ? t('log.test') : '') + e.text, '', e.time, e.type === 'like' || e.type === 'join');
 });
 es.addEventListener('command', (ev) => { const c = JSON.parse(ev.data); addLine('command', c.ok ? 'k-ok' : 'k-fail', '/' + c.cmd, (c.reply || '').replace(/§./g, ''), c.time); });
 es.addEventListener('log', (ev) => { const l = JSON.parse(ev.data); addLine('log', 'k-' + l.level, l.msg, '', l.time); });
@@ -447,7 +498,7 @@ $('simBtn').onclick = async () => {
     type: $('simType').value, user: $('simUser').value, gift: $('simGift').value, count: $('simCount').value,
     diamonds: $('simDiamonds').value, comment: $('simComment').value, likes: $('simLikes').value,
   });
-  $('simResult').textContent = r.error ? r.error : r.fired.length ? `Triggered: ${r.fired.join(', ')}` : 'No rule matched this event.';
+  $('simResult').textContent = r.error ? r.error : r.fired.length ? t('sim.triggered', { list: r.fired.join(', ') }) : t('sim.none');
   refresh();
 };
 const runCmd = async () => { const v = $('cmd').value.trim(); if (!v) return; await post('/api/command', { cmd: v }); $('cmd').value = ''; };
@@ -457,23 +508,18 @@ $('pauseBtn').onclick = async () => { await post('/api/pause', { paused: !paused
 $('clearBtn').onclick = async () => { await post('/api/clear'); refresh(); };
 $('resetLink').onclick = async (e) => { e.preventDefault(); await post('/api/reset'); };
 $('quitBtn').onclick = async () => {
-  if (!confirm('Stop the bridge? Viewers\' gifts will no longer reach Minecraft.')) return;
+  if (!confirm(t('quit.confirm'))) return;
   await post('/api/quit').catch(() => {});
-  document.body.innerHTML = '<p style="padding:40px;font-size:16px">The bridge has stopped. You can close this tab.</p>';
+  document.body.replaceChildren(h('p', { style: 'padding:40px;font-size:16px' }, t('quit.done')));
 };
 
 /* ═════════════ Rule editor ═════════════ */
-const EVENTS = {
-  gift: 'someone sends a gift',
-  like: 'the stream gets likes',
-  comment: 'someone comments',
-  follow: 'someone follows',
-  share: 'someone shares the stream',
-  subscribe: 'someone subscribes',
-  join: 'someone joins the stream',
-  connected: 'the bridge connects to your LIVE',
-};
-const MATCH_MODES = { command: 'starts with the word', exact: 'is exactly', contains: 'contains', regex: 'matches regex', any: 'is anything' };
+const EVENT_KEYS = ['gift', 'like', 'comment', 'follow', 'share', 'subscribe', 'join', 'connected'];
+const events = () => Object.fromEntries(EVENT_KEYS.map((k) => [k, t(`when.${k}`)]));
+const matchModes = () => Object.fromEntries(['command', 'exact', 'contains', 'regex', 'any'].map((k) => [k, t(`match.${k}`)]));
+const fieldLabel = (type, f) => (t.has(`act.${type}.${f.key}`) ? t(`act.${type}.${f.key}`) : f.label);
+const optionsOf = (f) => Object.fromEntries(Object.entries(f.options).map(([v, label]) => [v, t.has(`opt.${f.key}.${v}`) ? t(`opt.${f.key}.${v}`) : label]));
+const actionLabel = (type) => (t.has(`act.${type}`) ? t(`act.${type}`) : ACTION_TYPES[type]?.label);
 const PLACEHOLDERS = {
   all: ['{nickname}', '{user}', '{player}', '{random:1-10}'],
   gift: ['{giftName}', '{count}', '{diamonds}', '{totalDiamonds}'],
@@ -546,39 +592,39 @@ function toRaw(m) {
 
 function autoName(m) {
   switch (m.on) {
-    case 'gift': return m.gifts.length ? m.gifts.join(' / ') : Number(m.minDiamonds) > 0 ? `Gifts ${m.minDiamonds}+ coins` : 'Any gift';
-    case 'like': return Number(m.every) > 0 ? `Every ${m.every} likes` : 'Likes';
-    case 'comment': return m.matchMode === 'any' || !m.match.length ? 'Any comment' : m.match.join(' / ');
-    default: return m.on[0].toUpperCase() + m.on.slice(1);
+    case 'gift': return m.gifts.length ? m.gifts.join(' / ') : Number(m.minDiamonds) > 0 ? t('auto.giftsMin', { n: m.minDiamonds }) : t('auto.anyGift');
+    case 'like': return Number(m.every) > 0 ? t('auto.everyLikes', { n: Number(m.every) }) : t('auto.likes');
+    case 'comment': return m.matchMode === 'any' || !m.match.length ? t('auto.anyComment') : m.match.join(' / ');
+    default: return t(`ev.${m.on}`);
   }
 }
 
 function triggerSummary(m) {
   switch (m.on) {
     case 'gift': {
-      let s = m.gifts.length ? m.gifts.join(', ') : 'any gift';
+      let s = m.gifts.length ? m.gifts.join(', ') : t('sum.anyGift');
       const lo = Number(m.minDiamonds) || 0; const hi = m.maxDiamonds === '' ? null : Number(m.maxDiamonds);
-      if (lo && hi !== null) s += ` · ${lo}–${hi} coins`; else if (lo) s += ` · ${lo}+ coins`; else if (hi !== null) s += ` · up to ${hi} coins`;
+      if (lo && hi !== null) s += ' · ' + t('sum.coinsRange', { lo, hi }); else if (lo) s += ' · ' + t('sum.coinsMin', { n: lo }); else if (hi !== null) s += ' · ' + t('sum.coinsMax', { n: hi });
       return s;
     }
-    case 'like': return Number(m.every) > 0 ? `every ${m.every} likes${m.perUser ? ' per viewer' : ''}` : 'every like event';
-    case 'comment': return m.matchMode === 'any' || !m.match.length ? 'any comment' : `${MATCH_MODES[m.matchMode]} ${m.match.join(', ')}`;
-    default: return EVENTS[m.on];
+    case 'like': return Number(m.every) > 0 ? t('sum.everyLikes', { n: Number(m.every) }) + (m.perUser ? t('sum.perViewer') : '') : t('sum.everyLikeEvent');
+    case 'comment': return m.matchMode === 'any' || !m.match.length ? t('sum.anyComment') : `${matchModes()[m.matchMode]} ${m.match.join(', ')}`;
+    default: return events()[m.on];
   }
 }
 
 function actionSummary(m) {
-  if (!m.actions.length) return 'no actions yet';
+  if (!m.actions.length) return t('sum.noActions');
   const names = m.actions.map((a) => {
     switch (a.type) {
-      case 'spawn': return `${a.amount > 1 ? a.amount + '× ' : ''}${a.mob}`;
-      case 'give': return `${a.amount > 1 ? a.amount + '× ' : ''}${a.item}`;
-      case 'effect': return a.effect;
+      case 'spawn': return `${a.amount > 1 ? a.amount + '× ' : ''}${nameOf('mob', a.mob)}`;
+      case 'give': return `${a.amount > 1 ? a.amount + '× ' : ''}${nameOf('item', a.item)}`;
+      case 'effect': return nameOf('effect', a.effect);
       case 'wait': return null;
-      default: return ACTION_TYPES[a.type]?.label.toLowerCase();
+      default: return actionLabel(a.type)?.toLowerCase();
     }
   }).filter(Boolean);
-  return (m.randomOne ? 'one of: ' : '') + names.join(', ');
+  return (m.randomOne ? t('sum.oneOf') : '') + names.join(', ');
 }
 
 async function loadRules() {
@@ -602,7 +648,7 @@ function changed() {
 function setMsg(text, cls) {
   const el = $('saveMsg');
   el.className = 'msg' + (cls ? ' ' + cls : dirty ? ' dirty' : '');
-  el.textContent = text || (dirty ? 'Unsaved changes' : 'All changes saved');
+  el.textContent = text || (dirty ? t('save.unsaved') : t('save.saved'));
   $('saveBtn').disabled = !dirty;
   $('discardBtn').disabled = !dirty;
 }
@@ -610,12 +656,12 @@ function setMsg(text, cls) {
 function renderList() {
   const box = $('rlist');
   box.innerHTML = '';
-  if (!rules.length) box.append(h('div', { class: 'hint' }, 'No rules yet. Make your first one.'));
+  if (!rules.length) box.append(h('div', { class: 'hint' }, t('ed.emptyList')));
   rules.forEach((m, i) => {
     let bad = false;
     try { m.actions.forEach(compileAction); bad = !m.actions.length; } catch { bad = true; }
     box.append(h('div', { class: 'ritem' + (i === selected ? ' sel' : '') + (m.enabled ? '' : ' off') + (bad ? ' err' : ''), onclick: () => select(i) },
-      h('span', { class: 'tag' }, m.on),
+      h('span', { class: 'tag' }, t(`ev.${m.on}`)),
       h('div', { class: 'meta' },
         h('div', { class: 'name' }, m.name || autoName(m)),
         h('div', { class: 'sum' }, `${triggerSummary(m)} → ${actionSummary(m)}`))));
@@ -649,8 +695,8 @@ function selectInput(obj, key, options, after) {
 
 function placeholderChips(on) {
   const list = [...(PLACEHOLDERS[on] || []), ...PLACEHOLDERS.all];
-  return h('div', { class: 'ph' }, h('span', { class: 'hint', style: 'margin:0' }, 'Insert into the last text box you clicked:'),
-    list.map((p) => h('code', { title: 'Click to insert', onmousedown: (e) => e.preventDefault(), onclick: () => insertPlaceholder(p) }, p)));
+  return h('div', { class: 'ph' }, h('span', { class: 'hint', style: 'margin:0' }, t('ed.insert')),
+    list.map((p) => h('code', { title: t('ed.clickInsert'), onmousedown: (e) => e.preventDefault(), onclick: () => insertPlaceholder(p) }, p)));
 }
 function insertPlaceholder(p) {
   if (!lastFocused || !document.body.contains(lastFocused.el)) return;
@@ -669,26 +715,26 @@ function renderEditor() {
   const box = $('editor');
   box.innerHTML = '';
   const m = rules[selected];
-  if (!m) { box.append(h('section', {}, h('div', { class: 'empty' }, 'Pick a rule on the left, or make a new one.'))); return; }
+  if (!m) { box.append(h('section', {}, h('div', { class: 'empty' }, t('ed.pick')))); return; }
   const rerender = () => renderEditor();
 
   // ── Name & enabled
   box.append(h('section', {},
     h('div', { class: 'row', style: 'align-items:end' },
-      h('div', {}, h('label', {}, 'Rule name'), textInput(m, 'name', { placeholder: autoName(m) })),
-      h('div', { style: 'flex:0 0 auto' }, checkbox(m, 'enabled', 'Enabled'))),
+      h('div', {}, h('label', {}, t('ed.name')), textInput(m, 'name', { placeholder: autoName(m) })),
+      h('div', { style: 'flex:0 0 auto' }, checkbox(m, 'enabled', t('ed.enabled')))),
     h('div', { class: 'buttons' },
-      h('button', { class: 'small', disabled: selected === 0, onclick: () => move(-1) }, '↑ Move up'),
-      h('button', { class: 'small', disabled: selected === rules.length - 1, onclick: () => move(1) }, '↓ Move down'),
-      h('button', { class: 'small', onclick: duplicate }, 'Duplicate'),
-      h('button', { class: 'small danger', onclick: remove }, 'Delete rule'))));
+      h('button', { class: 'small', disabled: selected === 0, onclick: () => move(-1) }, t('ed.up')),
+      h('button', { class: 'small', disabled: selected === rules.length - 1, onclick: () => move(1) }, t('ed.down')),
+      h('button', { class: 'small', onclick: duplicate }, t('ed.duplicate')),
+      h('button', { class: 'small danger', onclick: remove }, t('ed.delete')))));
 
   // ── WHEN
-  const when = h('section', {}, h('h2', {}, 'When'));
-  when.append(h('div', { class: 'sentence' }, 'When', selectInput(m, 'on', EVENTS, rerender)));
+  const when = h('section', {}, h('h2', {}, t('ed.whenTitle')));
+  when.append(h('div', { class: 'sentence' }, t('ed.when'), selectInput(m, 'on', events(), rerender)));
 
   if (m.on === 'gift') {
-    const giftIn = h('input', { list: 'giftList', placeholder: 'Type or pick a gift, then Enter' });
+    const giftIn = h('input', { list: 'giftList', placeholder: t('ed.giftPh') });
     const addGift = () => {
       const v = giftIn.value.trim();
       if (v && !m.gifts.some((g) => g.toLowerCase() === v.toLowerCase())) { m.gifts.push(v); changed(); rerender(); }
@@ -697,57 +743,55 @@ function renderEditor() {
     giftIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addGift(); } });
     giftIn.addEventListener('change', () => { if (gifts.some((g) => g.name === giftIn.value)) addGift(); });
     when.append(
-      h('label', {}, 'Which gift'),
-      h('div', { class: 'row', style: 'align-items:center' }, giftIn, h('button', { style: 'flex:0 0 auto', onclick: addGift }, 'Add')),
+      h('label', {}, t('ed.whichGift')),
+      h('div', { class: 'row', style: 'align-items:center' }, giftIn, h('button', { style: 'flex:0 0 auto', onclick: addGift }, t('ed.add'))),
       h('div', { class: 'chips' },
         m.gifts.length ? m.gifts.map((g, i) => h('span', { class: 'chip' }, g,
-          giftCoins(g) !== undefined ? h('small', {}, `${giftCoins(g)} coin${giftCoins(g) === 1 ? '' : 's'}`) : null,
-          h('button', { title: 'Remove', onclick: () => { m.gifts.splice(i, 1); changed(); rerender(); } }, '×')))
-          : h('span', { class: 'hint', style: 'margin:0' }, 'Any gift (no gift picked). Pick gifts, or use the coin range below.')),
+          giftCoins(g) !== undefined ? h('small', {}, t('coins.n', { n: giftCoins(g) })) : null,
+          h('button', { title: t('ed.remove'), onclick: () => { m.gifts.splice(i, 1); changed(); rerender(); } }, '×')))
+          : h('span', { class: 'hint', style: 'margin:0' }, t('ed.anyGiftHint'))),
       h('div', { class: 'row' },
-        h('div', {}, h('label', {}, 'Only if one gift is worth at least … coins'), numInput(m, 'minDiamonds', { min: 0, placeholder: 'no minimum' })),
-        h('div', {}, h('label', {}, '… and at most … coins'), numInput(m, 'maxDiamonds', { min: 0, placeholder: 'no maximum' }))),
-      checkbox(m, 'perGift', 'Run for every gift in a combo (5 roses = 5 times). Off: once per gift event.'));
+        h('div', {}, h('label', {}, t('ed.minCoins')), numInput(m, 'minDiamonds', { min: 0, placeholder: t('ed.noMin') })),
+        h('div', {}, h('label', {}, t('ed.maxCoins')), numInput(m, 'maxDiamonds', { min: 0, placeholder: t('ed.noMax') }))),
+      checkbox(m, 'perGift', t('ed.perGift')));
   }
   if (m.on === 'like') {
-    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, 'Run once every', numInput(m, 'every', { min: 1, style: 'width:110px', placeholder: '100' }), 'likes'),
-      checkbox(m, 'perUser', 'Count each viewer\'s likes separately'),
-      h('div', { class: 'hint' }, 'Likes add up across all viewers, e.g. every 100 likes → 1 run, 250 likes → 2 runs.'));
+    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, t('ed.runEvery'), numInput(m, 'every', { min: 1, style: 'width:110px', placeholder: '100' }), t('ed.likesWord')),
+      checkbox(m, 'perUser', t('ed.perUser')),
+      h('div', { class: 'hint' }, t('ed.likesHint')));
   }
   if (m.on === 'comment') {
     const matchIn = h('input', { type: 'text', value: m.match.join(', '), placeholder: '!tnt', style: 'width:220px;flex:0 1 220px',
       oninput: (e) => { m.match = e.target.value.split(',').map((s) => s.trim()).filter(Boolean); changed(); } });
-    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, 'and the comment',
-      selectInput(m, 'matchMode', MATCH_MODES, rerender), m.matchMode === 'any' ? null : matchIn),
-      h('div', { class: 'hint' }, m.matchMode === 'command'
-        ? 'e.g. !tnt matches “!tnt” and “!tnt please”. Text after the word is {args}. Separate several with commas.'
-        : 'Separate several with commas. Matching ignores upper/lower case.'));
+    when.append(h('div', { class: 'sentence', style: 'margin-top:10px' }, t('ed.andComment'),
+      selectInput(m, 'matchMode', matchModes(), rerender), m.matchMode === 'any' ? null : matchIn),
+      h('div', { class: 'hint' }, m.matchMode === 'command' ? t('ed.cmdHint') : t('ed.matchHint')));
   }
   box.append(when);
 
   // ── THEN
-  const then = h('section', {}, h('h2', {}, m.randomOne ? 'Then do ONE of these, picked at random' : 'Then do'));
+  const then = h('section', {}, h('h2', {}, m.randomOne ? t('ed.thenRandom') : t('ed.then')));
   m.actions.forEach((a, i) => then.append(actionCard(m, a, i, rerender)));
-  if (!m.actions.length) then.append(h('div', { class: 'hint', style: 'margin:0 0 10px' }, 'No actions yet. Add one below.'));
-  then.append(h('label', {}, 'Add action'),
-    h('div', { class: 'addrow' }, Object.entries(ACTION_TYPES).map(([type, def]) =>
-      h('button', { class: 'small', onclick: () => { m.actions.push(defaultAction(type)); changed(); rerender(); } }, '+ ' + def.label))),
+  if (!m.actions.length) then.append(h('div', { class: 'hint', style: 'margin:0 0 10px' }, t('ed.noActions')));
+  then.append(h('label', {}, t('ed.addAction')),
+    h('div', { class: 'addrow' }, Object.keys(ACTION_TYPES).map((type) =>
+      h('button', { class: 'small', onclick: () => { m.actions.push(defaultAction(type, t)); changed(); rerender(); } }, '+ ' + actionLabel(type)))),
     placeholderChips(m.on));
   box.append(then);
 
   // ── LIMITS
-  box.append(h('section', {}, h('h2', {}, 'Limits & options'),
+  box.append(h('section', {}, h('h2', {}, t('ed.limits')),
     h('div', { class: 'opts' },
-      h('div', {}, h('label', {}, 'Repeat the actions'), numInput(m, 'repeat', { min: 1, max: 100 })),
-      h('div', {}, h('label', {}, 'Cooldown for everyone (s)'), numInput(m, 'cooldown', { min: 0 })),
-      h('div', {}, h('label', {}, 'Cooldown per viewer (s)'), numInput(m, 'userCooldown', { min: 0 }))),
+      h('div', {}, h('label', {}, t('ed.repeat')), numInput(m, 'repeat', { min: 1, max: 100 })),
+      h('div', {}, h('label', {}, t('ed.cooldown')), numInput(m, 'cooldown', { min: 0 })),
+      h('div', {}, h('label', {}, t('ed.userCooldown')), numInput(m, 'userCooldown', { min: 0 }))),
     h('div', { class: 'opts' },
-      m.on === 'like' ? null : checkbox(m, 'oncePerUser', 'Only once per viewer'),
-      checkbox(m, 'randomOne', 'Pick ONE action at random', rerender),
-      checkbox(m, 'stop', 'Stop here (skip rules below)')),
+      m.on === 'like' ? null : checkbox(m, 'oncePerUser', t('ed.once')),
+      checkbox(m, 'randomOne', t('ed.randomOne'), rerender),
+      checkbox(m, 'stop', t('ed.stop'))),
     h('div', { class: 'buttons' },
-      h('button', { onclick: testCurrent }, '▶ Test this rule now'),
-      h('span', { class: 'hint', id: 'testMsg', style: 'margin:0' }, 'Runs the actions in Minecraft as “Test Viewer”, even before saving.'))));
+      h('button', { onclick: testCurrent }, t('ed.testNow')),
+      h('span', { class: 'hint', id: 'testMsg', style: 'margin:0' }, t('ed.testHint')))));
 }
 
 function actionCard(m, a, i, rerender) {
@@ -757,11 +801,11 @@ function actionCard(m, a, i, rerender) {
     try {
       const out = compileAction(a);
       preview.className = 'preview';
-      preview.textContent = typeof out === 'object' && !Array.isArray(out) ? `(wait ${out.wait} s)` : [out].flat().map((c) => '/' + c).join('\n');
-    } catch (e) { preview.className = 'preview bad'; preview.textContent = e.message; }
+      preview.textContent = typeof out === 'object' && !Array.isArray(out) ? t('ed.wait', { n: out.wait }) : [out].flat().map((c) => '/' + c).join('\n');
+    } catch (e) { preview.className = 'preview bad'; preview.textContent = e.code && t.has(e.code) ? t(e.code, e.vars) : e.message; }
   };
-  const typeSel = h('select', { onchange: (e) => { m.actions[i] = { ...defaultAction(e.target.value) }; changed(); rerender(); } },
-    Object.entries(ACTION_TYPES).map(([t, d]) => h('option', { value: t }, d.label)));
+  const typeSel = h('select', { onchange: (e) => { m.actions[i] = { ...defaultAction(e.target.value, t) }; changed(); rerender(); } },
+    Object.keys(ACTION_TYPES).map((type) => h('option', { value: type }, actionLabel(type))));
   typeSel.value = a.type;
 
   const fields = h('div', { class: 'fields' });
@@ -770,22 +814,22 @@ function actionCard(m, a, i, rerender) {
     let input;
     if (a[f.key] === undefined) a[f.key] = f.default;
     if (f.type === 'number') input = numInput(a, f.key, { min: f.min, max: f.max, step: f.step }, updatePreview);
-    else if (f.type === 'select') input = selectInput(a, f.key, f.options, () => { updatePreview(); if (def.fields.some((x) => x.showIf)) rerender(); });
-    else if (f.type === 'bool') { fields.append(h('div', {}, checkbox(a, f.key, f.label, updatePreview))); continue; }
+    else if (f.type === 'select') input = selectInput(a, f.key, optionsOf(f), () => { updatePreview(); if (def.fields.some((x) => x.showIf)) rerender(); });
+    else if (f.type === 'bool') { fields.append(h('div', {}, checkbox(a, f.key, fieldLabel(a.type, f), updatePreview))); continue; }
     else if (f.type === 'textarea') {
       input = h('textarea', { rows: 3, oninput: (e) => { a[f.key] = e.target.value; updatePreview(); changed(); } });
       input.value = a[f.key] ?? '';
       input.addEventListener('focus', () => { lastFocused = { el: input, obj: a, key: f.key, after: updatePreview }; });
-    } else input = textInput(a, f.key, { list: f.list, placeholder: f.placeholder }, updatePreview);
-    fields.append(h('div', { class: f.type === 'textarea' || (f.type === 'text' && !f.list && a.type === 'message') ? 'wide' : '' }, h('label', {}, f.label), input));
+    } else input = textInput(a, f.key, { list: f.list, placeholder: f.placeholder && t.has(`act.${a.type}.${f.key}.ph`) ? t(`act.${a.type}.${f.key}.ph`) : f.placeholder }, updatePreview);
+    fields.append(h('div', { class: f.type === 'textarea' || (f.type === 'text' && !f.list && a.type === 'message') ? 'wide' : '' }, h('label', {}, fieldLabel(a.type, f)), input));
   }
   updatePreview();
   return h('div', { class: 'action' },
     h('div', { class: 'head' }, h('span', { class: 'num' }, `${i + 1}.`), typeSel, h('span', { class: 'spacer' }),
-      h('button', { class: 'small', title: 'Move up', disabled: i === 0, onclick: () => { [m.actions[i - 1], m.actions[i]] = [m.actions[i], m.actions[i - 1]]; changed(); rerender(); } }, '↑'),
-      h('button', { class: 'small', title: 'Move down', disabled: i === m.actions.length - 1, onclick: () => { [m.actions[i + 1], m.actions[i]] = [m.actions[i], m.actions[i + 1]]; changed(); rerender(); } }, '↓'),
-      h('button', { class: 'small', title: 'Copy', onclick: () => { m.actions.splice(i + 1, 0, structuredClone(a)); changed(); rerender(); } }, '⧉'),
-      h('button', { class: 'small danger', title: 'Remove', onclick: () => { m.actions.splice(i, 1); changed(); rerender(); } }, '✕')),
+      h('button', { class: 'small', title: t('ed.moveUp'), disabled: i === 0, onclick: () => { [m.actions[i - 1], m.actions[i]] = [m.actions[i], m.actions[i - 1]]; changed(); rerender(); } }, '↑'),
+      h('button', { class: 'small', title: t('ed.moveDown'), disabled: i === m.actions.length - 1, onclick: () => { [m.actions[i + 1], m.actions[i]] = [m.actions[i], m.actions[i + 1]]; changed(); rerender(); } }, '↓'),
+      h('button', { class: 'small', title: t('ed.copy'), onclick: () => { m.actions.splice(i + 1, 0, structuredClone(a)); changed(); rerender(); } }, '⧉'),
+      h('button', { class: 'small danger', title: t('ed.remove'), onclick: () => { m.actions.splice(i, 1); changed(); rerender(); } }, '✕')),
     fields, preview);
 }
 
@@ -797,18 +841,18 @@ function move(d) {
 }
 function duplicate() {
   const copy = structuredClone(rules[selected]);
-  copy.name = (copy.name || autoName(copy)) + ' (copy)';
+  copy.name = (copy.name || autoName(copy)) + t('ed.copySuffix');
   rules.splice(selected + 1, 0, copy);
   changed(); select(selected + 1);
 }
 function remove() {
   const m = rules[selected];
-  if (!confirm(`Delete the rule “${m.name || autoName(m)}”? (Nothing changes until you save.)`)) return;
+  if (!confirm(t('ed.deleteConfirm', { name: m.name || autoName(m) }))) return;
   rules.splice(selected, 1);
   changed(); select(Math.min(selected, rules.length - 1));
 }
 $('addRule').onclick = () => {
-  rules.push(toModel({ on: 'gift', gift: 'Rose', actions: [defaultAction('spawn')] }));
+  rules.push(toModel({ on: 'gift', gift: 'Rose', actions: [defaultAction('spawn', t)] }));
   changed(); select(rules.length - 1);
 };
 
@@ -816,48 +860,51 @@ async function testCurrent() {
   const r = await post('/api/test-rule-def', { rule: toRaw(rules[selected]) });
   const el = $('testMsg');
   el.style.color = r.error ? 'var(--err)' : 'var(--accent)';
-  el.textContent = r.error ? r.error : 'Sent! See the result in the Live tab log.';
+  el.textContent = r.error ? r.error : t('ed.testSent');
 }
 
 $('saveBtn').onclick = async () => {
   const r = await post('/api/rules', { rules: rules.map(toRaw) });
-  if (r.error || r.ok === false) { setMsg(`Not saved: ${r.error}`, 'bad'); return; }
+  if (r.error || r.ok === false) { setMsg(t('save.notSaved', { error: r.error }), 'bad'); return; }
   savedJson = JSON.stringify(rules.map(toRaw));
   dirty = false;
-  setMsg(`Saved ${rules.length} rule${rules.length === 1 ? '' : 's'}. They are live now.`);
+  setMsg(t('save.done', { n: rules.length }));
   refresh();
 };
-$('discardBtn').onclick = () => { if (confirm('Throw away your unsaved changes?')) loadRules(); };
+$('discardBtn').onclick = () => { if (confirm(t('save.discardConfirm'))) loadRules(); };
 window.addEventListener('beforeunload', (e) => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 /* ═════════════ Profiles ═════════════ */
 let activeProfile = null;
 let profileList = [];
 
+/** The built-in profile is called "Default" in files; shown in the user's language. */
+const profileName = (name) => (name === 'Default' ? t('prof.default') : name);
+
 async function loadProfiles() {
   const r = await fetch('/api/profiles').then((x) => x.json());
   profileList = r.profiles;
   activeProfile = r.active;
   const sel = $('profileSel');
-  sel.replaceChildren(...profileList.map((p) => new Option(`${p.name}${p.broken ? ' (error!)' : ''}`, p.name, false, p.name === r.active)));
-  $('newFrom').replaceChildren(new Option('Empty', ''), ...profileList.map((p) => new Option(`Copy of ${p.name}`, p.name, false, p.name === r.active)));
+  sel.replaceChildren(...profileList.map((p) => new Option(`${profileName(p.name)}${p.broken ? t('prof.error') : ''}`, p.name, false, p.name === r.active)));
+  $('newFrom').replaceChildren(new Option(t('prof.empty'), ''), ...profileList.map((p) => new Option(t('prof.copyOf', { name: profileName(p.name) }), p.name, false, p.name === r.active)));
   $('plist').replaceChildren(...profileList.map((p) => {
     const row = document.createElement('div');
     row.className = 'p' + (p.name === r.active ? ' active' : '');
-    const b = document.createElement('b'); b.textContent = p.name;
+    const b = document.createElement('b'); b.textContent = profileName(p.name);
     const sm = document.createElement('small');
-    sm.textContent = p.broken ? 'file has an error' : `${p.rules} rule${p.rules === 1 ? '' : 's'}${p.name === r.active ? ' · active' : ''}`;
+    sm.textContent = p.broken ? t('prof.fileError') : t('prof.rules', { n: p.rules }) + (p.name === r.active ? t('prof.active') : '');
     row.append(b, sm);
     const btn = (label, fn, title) => { const x = document.createElement('button'); x.textContent = label; x.title = title || ''; x.onclick = fn; row.append(x); };
-    if (p.name !== r.active) btn('Use', () => switchProfile(p.name));
+    if (p.name !== r.active) btn(t('prof.use'), () => switchProfile(p.name));
     if (p.name !== 'Default') {
-      btn('Rename', async () => {
-        const to = prompt(`New name for “${p.name}”:`, p.name);
+      btn(t('prof.rename'), async () => {
+        const to = prompt(t('prof.renamePrompt', { name: p.name }), p.name);
         if (!to || to === p.name) return;
         profileResult(await post('/api/profiles/rename', { from: p.name, to }));
       });
-      btn('Delete', async () => {
-        if (!confirm(`Delete the profile “${p.name}” and its ${p.rules} rule(s)? (The file is kept as .deleted, just in case.)`)) return;
+      btn(t('prof.delete'), async () => {
+        if (!confirm(t('prof.deleteConfirm', { name: p.name, n: p.rules }))) return;
         profileResult(await post('/api/profiles/delete', { name: p.name }));
       });
     }
@@ -874,9 +921,9 @@ function profileResult(r) {
 
 async function switchProfile(name) {
   if (name === activeProfile) return;
-  if (dirty && !confirm('You have unsaved rule changes. Switch profile and throw them away?')) { $('profileSel').value = activeProfile; return; }
+  if (dirty && !confirm(t('prof.unsavedSwitch'))) { $('profileSel').value = activeProfile; return; }
   const r = await post('/api/profiles/switch', { name });
-  if (r.error || r.ok === false) { alert(`Could not switch: ${r.error}`); $('profileSel').value = activeProfile; return; }
+  if (r.error || r.ok === false) { alert(t('prof.switchFail', { error: r.error })); $('profileSel').value = activeProfile; return; }
   onProfileChanged(r.profile, true);
 }
 
@@ -885,7 +932,7 @@ function onProfileChanged(name, force) {
   if (name === activeProfile && !force) return;
   activeProfile = name;
   loadProfiles();
-  if (dirty && !force) { setMsg(`The profile was switched to “${name}” elsewhere. Your unsaved edits belong to the previous profile.`, 'bad'); return; }
+  if (dirty && !force) { setMsg(t('prof.switchedElsewhere', { name: profileName(name) }), 'bad'); return; }
   loaded = false; dirty = false; selected = -1;
   if (tab === 'editor') loadRules();
   if (tab === 'preview') renderPreview(true);
@@ -900,13 +947,13 @@ $('createProfile').onclick = async () => {
   if (!name) { $('newProfile').focus(); return; }
   if (profileResult(await post('/api/profiles/create', { name, copyFrom: $('newFrom').value || undefined }))) {
     $('newProfile').value = '';
-    if (confirm(`Profile “${name}” created. Switch to it now?`)) { $('profilesDlg').close(); switchProfile(name); }
+    if (confirm(t('prof.created', { name }))) { $('profilesDlg').close(); switchProfile(name); }
   }
 };
 $('newProfile').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('createProfile').click(); });
 
 /* ═════════════ Preview ═════════════ */
-const KIND_LABELS = { gift: 'Gifts', like: 'Likes', comment: 'Chat commands', follow: 'Follows', share: 'Shares', subscribe: 'Subscribers', join: 'Joins' };
+const KINDS = ['gift', 'like', 'comment', 'follow', 'share', 'subscribe', 'join'];
 const PV_KEY = 'tmb.preview';
 const pvSaved = JSON.parse(localStorage.getItem(PV_KEY) || '{}');
 const pvFields = { pvTitle: 'title', pvCols: 'columns', pvWidth: 'width', pvScale: 'scale', pvBg: 'background', pvOpacity: 'cardOpacity', pvCoins: 'showCoins', pvNames: 'showNames', pvMinor: 'showMinor' };
@@ -915,14 +962,17 @@ for (const [id, key] of Object.entries(pvFields)) {
   if ($(id).type === 'checkbox') $(id).checked = !!pvSaved[key]; else $(id).value = pvSaved[key];
 }
 const pvKinds = new Set(pvSaved.kinds || ['gift', 'like', 'comment', 'follow', 'share', 'subscribe']);
-$('pvKinds').replaceChildren(...Object.entries(KIND_LABELS).map(([k, label]) => {
-  const l = document.createElement('label');
-  const c = document.createElement('input');
-  c.type = 'checkbox'; c.checked = pvKinds.has(k);
-  c.onchange = () => { if (c.checked) pvKinds.add(k); else pvKinds.delete(k); pvChanged(); };
-  l.append(c, ' ' + label);
-  return l;
-}));
+function buildKinds() {
+  $('pvKinds').replaceChildren(...KINDS.map((k) => {
+    const l = document.createElement('label');
+    const c = document.createElement('input');
+    c.type = 'checkbox'; c.checked = pvKinds.has(k);
+    c.onchange = () => { if (c.checked) pvKinds.add(k); else pvKinds.delete(k); pvChanged(); };
+    l.append(c, ' ' + t(`pv.kind.${k}`));
+    return l;
+  }));
+}
+buildKinds();
 
 function pvOptions() {
   const o = {};
@@ -935,7 +985,7 @@ function overlayUrl() {
   const o = pvOptions();
   const q = new URLSearchParams({ width: o.width, columns: o.columns, scale: o.scale, bg: o.background, opacity: o.cardOpacity, coins: o.showCoins ? 1 : 0, names: o.showNames ? 1 : 0, minor: o.showMinor ? 1 : 0 });
   if (o.title) q.set('title', o.title);
-  if (pvKinds.size < Object.keys(KIND_LABELS).length) q.set('on', [...pvKinds].join(','));
+  if (pvKinds.size < KINDS.length) q.set('on', [...pvKinds].join(','));
   return `${location.origin}/overlay?${q}`;
 }
 
@@ -949,43 +999,47 @@ function pvChanged() {
 for (const id of Object.keys(pvFields)) $(id).addEventListener($(id).tagName === 'SELECT' || $(id).type === 'checkbox' ? 'change' : 'input', pvChanged);
 
 function previewCards(data) {
-  return buildCards(data.rules.filter((r) => pvKinds.has(r.on)), { gifts: data.gifts, giftImages: data.giftImages, showMinor: pvOptions().showMinor });
+  return buildCards(data.rules.filter((r) => pvKinds.has(r.on)), { gifts: data.gifts, giftImages: data.giftImages, showMinor: pvOptions().showMinor, t, names: data.names });
 }
 
 async function renderPreview(reload) {
-  if (reload || !pvData) pvData = await fetch('/api/preview-data').then((x) => x.json());
+  if (reload || !pvData || pvData.language !== t.lang) pvData = await fetch(`/api/preview-data?lang=${t.lang}`).then((x) => x.json());
   $('pvUrl').value = overlayUrl();
-  await drawPreview($('pvCanvas'), previewCards(pvData), pvOptions(), { pixelRatio: window.devicePixelRatio || 1 });
-  renderTexStatus(pvData.textures);
+  await drawPreview($('pvCanvas'), previewCards(pvData), pvOptions(), { pixelRatio: window.devicePixelRatio || 1, t });
+  renderTexStatus(pvData.textures, pvData.names);
   renderGiftPics(pvData);
 }
 
-function renderTexStatus(t) {
+function renderTexStatus(tex, names) {
   const el = $('texStatus');
-  if (t.available) {
+  const namesLine = () => h('div', { class: 'hint' }, t('tex.names', { source: t(names?.source === 'game' ? 'tex.names.game' : 'tex.names.builtin') }));
+  const downloadButton = (label, url, body) => {
+    const b = h('button', { class: 'primary', style: 'margin-top:8px' }, label);
+    b.onclick = async () => {
+      b.disabled = true; b.textContent = t('tex.downloadingBtn');
+      const r = await post(url, body);
+      if (r.error || r.ok === false) { b.disabled = false; b.textContent = t('tex.retry'); el.append(h('div', { class: 'hint' }, t('tex.failed', { error: r.error }))); return; }
+      renderPreview(true);
+      loadNames();
+    };
+    return b;
+  };
+  el.title = '';
+  if (tex.available) {
     el.className = 'notice ok';
-    el.textContent = `Using the pictures from Minecraft ${t.version} (${t.source}).`;
-    el.title = t.file;
+    el.replaceChildren(h('div', {}, t('tex.using', { version: tex.version, source: t(`tex.src.${tex.source}`) })), namesLine());
+    el.title = tex.file;
+    // Pictures are there but the names aren't (e.g. Ukrainian names): fetch just the names.
+    if (names?.source !== 'game') el.append(downloadButton(t('tex.download'), '/api/names/download', { lang: t.lang }));
     return;
   }
   el.className = 'notice warn';
-  el.title = '';
   el.replaceChildren(
-    Object.assign(document.createElement('div'), { textContent: t.downloading ? 'Downloading the game files from Mojang…' : 'No Minecraft installation found on this computer, so mobs and items show as letters.' }),
-    Object.assign(document.createElement('div'), { className: 'hint', textContent: 'Install Minecraft (Java Edition) with the official launcher or Prism Launcher and reopen this tab, or download the game files from Mojang (about 40 MB, saved in the cache folder).' }),
+    h('div', {}, tex.downloading ? t('tex.downloading') : t('tex.none')),
+    h('div', { class: 'hint' }, t('tex.noneHint')),
   );
-  if (!t.downloading) {
-    const b = Object.assign(document.createElement('button'), { textContent: 'Download from Mojang', className: 'primary' });
-    b.style.marginTop = '8px';
-    b.onclick = async () => {
-      b.disabled = true; b.textContent = 'Downloading… (this can take a minute)';
-      const r = await post('/api/textures/download');
-      if (r.error || r.ok === false) { b.disabled = false; b.textContent = 'Try again'; el.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: `Failed: ${r.error}` })); return; }
-      renderPreview(true);
-    };
-    el.append(b);
-  }
-  if (t.error) el.append(Object.assign(document.createElement('div'), { className: 'hint', textContent: t.error }));
+  if (!tex.downloading) el.append(downloadButton(t('tex.download'), '/api/textures/download'));
+  if (tex.error) el.append(h('div', { class: 'hint' }, tex.error));
 }
 
 function ruleGiftNames(rules) {
@@ -998,19 +1052,19 @@ let uploadFor = null;
 function renderGiftPics(data) {
   const have = new Set(data.giftImages);
   const names = ruleGiftNames(data.rules);
-  if (!names.length) { $('giftPics').replaceChildren(Object.assign(document.createElement('div'), { className: 'hint', textContent: 'No rules for specific gifts in this profile.' })); return; }
+  if (!names.length) { $('giftPics').replaceChildren(h('div', { class: 'hint' }, t('pv.noGiftRules'))); return; }
   $('giftPics').replaceChildren(...names.map((name) => {
     const row = document.createElement('div'); row.className = 'g';
     const th = document.createElement('div'); th.className = 'thumb';
     const ok = have.has(giftSlug(name));
     if (ok) th.append(Object.assign(document.createElement('img'), { src: `/gift-image/${encodeURIComponent(name)}?t=${Date.now()}`, alt: '' }));
-    else th.textContent = 'none';
+    else th.textContent = t('pv.none');
     const b = document.createElement('b'); b.textContent = name;
-    const up = Object.assign(document.createElement('button'), { textContent: ok ? 'Replace' : 'Upload' });
+    const up = h('button', {}, ok ? t('pv.replace') : t('pv.upload'));
     up.onclick = () => { uploadFor = name; $('giftFile').value = ''; $('giftFile').click(); };
     row.append(th, b, up);
     if (ok) {
-      const rm = Object.assign(document.createElement('button'), { textContent: '✕', title: 'Remove this picture' });
+      const rm = h('button', { title: t('pv.removePic') }, '✕');
       rm.onclick = async () => { await post('/api/gift-image/delete', { name }); renderPreview(true); };
       row.append(rm);
     }
@@ -1021,17 +1075,17 @@ function renderGiftPics(data) {
 $('giftFile').onchange = async () => {
   const f = $('giftFile').files[0];
   if (!f || !uploadFor) return;
-  if (f.size > 2 * 1024 * 1024) { $('pvMsg').textContent = 'Pictures can be at most 2 MB.'; return; }
+  if (f.size > 2 * 1024 * 1024) { $('pvMsg').textContent = t('pv.tooBig'); return; }
   const data = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(f); });
   const r = await post('/api/gift-image', { name: uploadFor, data });
   $('pvMsg').style.color = r.error ? 'var(--err)' : '';
-  $('pvMsg').textContent = r.error ? `Not saved: ${r.error}` : `Saved the picture for “${uploadFor}”.`;
+  $('pvMsg').textContent = r.error ? t('pv.picNotSaved', { error: r.error }) : t('pv.picSaved', { name: uploadFor });
   renderPreview(true);
 };
 
 async function previewBlob() {
   const c = document.createElement('canvas');
-  await drawPreview(c, previewCards(pvData), pvOptions(), { pixelRatio: 2 });
+  await drawPreview(c, previewCards(pvData), pvOptions(), { pixelRatio: 2, t });
   return new Promise((res) => c.toBlob(res, 'image/png'));
 }
 $('pvDownload').onclick = async () => {
@@ -1043,19 +1097,30 @@ $('pvDownload').onclick = async () => {
 $('pvCopy').onclick = async () => {
   try {
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': previewBlob() })]);
-    $('pvMsg').textContent = 'Copied! Paste it anywhere.';
-  } catch { $('pvMsg').textContent = 'Your browser did not allow copying; use Download PNG.'; }
+    $('pvMsg').textContent = t('pv.copied');
+  } catch { $('pvMsg').textContent = t('pv.copyFail'); }
 };
 $('pvUrlCopy').onclick = async () => {
-  try { await navigator.clipboard.writeText($('pvUrl').value); $('pvMsg').textContent = 'Overlay address copied.'; } catch { $('pvUrl').select(); }
+  try { await navigator.clipboard.writeText($('pvUrl').value); $('pvMsg').textContent = t('pv.urlCopied'); } catch { $('pvUrl').select(); }
 };
 
 es.addEventListener('rules', () => { if (tab === 'preview') renderPreview(true); });
 
-refresh();
+const LANG_SHORT = { en: 'EN', uk: 'УКР' };
+$('langSel').replaceChildren(...Object.entries(LANGUAGES).map(([code, label]) => Object.assign(new Option(LANG_SHORT[code] || code, code), { title: label })));
+$('langSel').onchange = async (e) => {
+  const r = await post('/api/language', { language: e.target.value });
+  if (r.error) { alert(r.error); $('langSel').value = t.lang; return; }
+  useLanguage(r.language);
+};
+es.addEventListener('language', (ev) => useLanguage(JSON.parse(ev.data).language));
+
+// Start in the bridge's language (config.yml "language", or the computer's language).
+try {
+  const st = await fetch('/api/state').then((r) => r.json());
+  await useLanguage(st.language === 'uk' ? 'uk' : 'en');
+} catch { await useLanguage('en'); }
 setInterval(refresh, 2000);
-loadGifts();
-loadProfiles();
 if (location.hash === '#editor') showTab('editor');
 if (location.hash === '#preview') showTab('preview');
 </script>

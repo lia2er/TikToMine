@@ -1,0 +1,239 @@
+# ─────────────────────────────────────────────────────────────────────────────
+#  Налаштування tiktok-mc-bridge
+#  Після збереження файл підхоплюється автоматично, поки міст працює.
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Мова панелі, прев’ю та повідомлень: uk (українська), en (англійська)
+# або auto (мова комп’ютера). Також можна змінити вгорі панелі.
+language: uk
+
+tiktok:
+  # Ваш TikTok-нікнейм (без @). Міст під’єднається, коли ви почнете ефір;
+  # до того він повторює спроби.
+  username: "your_tiktok_name"
+  # Необов’язково. Порожньо — безкоштовний сервер підпису з обмеженнями.
+  # Ключ з eulerstream.com знімає обмеження, якщо під’єднання не вдається.
+  apiKey: ""
+  # Як часто пробувати знову, коли ефіру немає або зв’язок обірвався.
+  reconnectSeconds: 30
+  # Серії подарунків (коли глядач затискає кнопку троянди тощо):
+  #   live = виконувати команди з кожним подарунком серії (миттєво)
+  #   end  = один раз, коли серія закінчилась, з повною кількістю
+  streakMode: live
+
+# RCON Minecraft. У server.properties встановіть:
+#   enable-rcon=true
+#   rcon.port=25575
+#   rcon.password=<довгий випадковий пароль>
+# і перезапустіть сервер.
+rcon:
+  host: 127.0.0.1
+  port: 25575
+  password: "change-me"
+
+# Ваш нікнейм у Minecraft. У командах доступний як {player}.
+player: "YourMinecraftName"
+
+queue:
+  commandsPerSecond: 20   # як швидко команди надсилаються на сервер
+  maxQueue: 1000          # понад це найстаріші команди в черзі відкидаються
+  maxRepeat: 100          # межа для однієї події (500 троянд = 100 зомбі, а не 500)
+
+dashboard:
+  enabled: true
+  host: 127.0.0.1         # залиште 127.0.0.1, якщо точно не потрібно інакше
+  port: 8787              # відкрийте http://127.0.0.1:8787 у браузері
+
+# Картинки для вкладки «Прев’ю» беруться з вашого Minecraft (офіційний лаунчер
+# або Prism Launcher), який знаходиться автоматично. Вкажіть шлях, лише якщо гра
+# встановлена деінде, напр. "C:/Games/MC/versions/1.21.11/1.21.11.jar".
+textures:
+  jar: ""
+
+# ─────────────────────────────────────────────────────────────────────────────
+#  ПРАВИЛА
+#
+#  Найпростіше: редагуйте їх у вкладці «Редактор правил» (http://127.0.0.1:8787),
+#  вона сама записує цей розділ.
+#
+#  ПРОФІЛІ: правила нижче — це профіль «Основний» (у файлі — Default). Інші профілі
+#  (створюються в меню профілів на панелі) зберігаються в папці "profiles" поруч
+#  із цим файлом, по одному .yml на профіль. Налаштування вище спільні для всіх.
+#
+#  Якщо хочете редагувати вручну, кожне правило має:
+#    on:       gift | comment | like | follow | share | join | subscribe | connected
+#              (подарунок, коментар, вподобайки, підписка, поширення, вхід,
+#               платна підписка, міст під’єднався)
+#    actions:  що робити, по черзі. Типи та їхні параметри:
+#                spawn   mob, amount, nameTag, distance, nbt     (викликати моба)
+#                give    item, amount                            (видати предмет)
+#                effect  effect, seconds, level                  (ефект зілля)
+#                tnt     amount, fuse (с), height                (скинути динаміт)
+#                lightning  amount, distance                     (удар блискавки)
+#                message style (chat|title|subtitle|actionbar), text, subtext, color
+#                sound   sound, volume, pitch                    (звук)
+#                weather weather (clear|rain|thunder), seconds   (погода)
+#                time    time (day|noon|night|midnight)          (час доби)
+#                wait    seconds                                 (пауза)
+#                command command (будь-які команди Minecraft, по одній у рядку, без /)
+#    commands: (необов’язково) звичайні команди Minecraft після дій. Записи:
+#                - "команда"   - wait: 2   - ["команда 1", "команда 2"] (група)
+#
+#  Необов’язково для кожного правила:
+#    name (назва), enabled (true/false), repeat (повторити N разів), randomOne
+#    (одна дія навмання), cooldown (секунд, для всіх), userCooldown (секунд, для
+#    кожного глядача), oncePerUser (за замовчуванням true для follow/join), stop
+#    (не перевіряти правила нижче)
+#
+#  gift:     gift: Rose  або  gift: [Rose, TikTok]  або id подарунка; без нього — будь-який
+#            Назви подарунків — англійською, як їх надсилає TikTok (див. журнал на панелі).
+#            minDiamonds / maxDiamonds: ціна ОДНОГО подарунка в монетах
+#            perGift: true (за замовчуванням) — раз на кожен подарунок: 5 троянд = 5 разів
+#  comment:  match: "!tnt"  (або список)
+#            matchMode: command (перше слово, за замовчуванням), exact, contains, regex, any
+#  like:     every: 100   раз на кожні 100 вподобайок (усіх глядачів разом)
+#            perUser: true  рахувати вподобайки кожного глядача окремо
+#
+#  Підстановки, працюють у будь-якому тексті (текст глядачів очищується, тож не
+#  зламає лапки):
+#    {player} {user} {nickname} {safeUser} {userId}
+#    {giftName} {giftId} {count} {diamonds} {totalDiamonds}
+#    {comment} {args} {arg1} {arg2} {arg3}       (args = текст після !команди)
+#    {likes} {totalLikes} {subMonth} {i} {times}
+#    {random:1-10}  {randomOf:zombie|skeleton|spider}
+#
+#  Вбудовані дії використовують синтаксис сучасної Java Edition (1.21.5 і новіші).
+#  На старіших серверах використовуйте дії «Свої команди» з синтаксисом вашої версії.
+# ─────────────────────────────────────────────────────────────────────────────
+
+rules:
+  # Для кожного подарунка. Без "stop", тож правила для окремих подарунків нижче теж спрацюють.
+  - name: Подяка за подарунки
+    on: gift
+    perGift: false
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"🎁 ","color":"gold"},{"text":"{nickname}","color":"aqua"},{"text":" надсилає {count}× {giftName}","color":"yellow"}]'
+
+  - name: Троянда → зомбі
+    on: gift
+    gift: Rose
+    actions:
+      - { type: spawn, mob: zombie, amount: 1, nameTag: true, distance: 3 }
+
+  - name: TikTok → діамант
+    on: gift
+    gift: TikTok
+    actions:
+      - { type: give, item: diamond, amount: 1 }
+
+  - name: Серце з пальців → зцілення
+    on: gift
+    gift: Finger Heart
+    actions:
+      - { type: effect, effect: instant_health, seconds: 1, level: 2 }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 0.6 0.4 0.6 0 12" }
+
+  - name: Пончик → скринька-сюрприз
+    on: gift
+    gift: Doughnut
+    randomOne: true
+    actions:
+      - { type: spawn, mob: creeper, amount: 1, nameTag: true, distance: 4 }
+      - { type: spawn, mob: skeleton, amount: 2, nameTag: true, distance: 4 }
+      - { type: spawn, mob: pig, amount: 3, nameTag: true, distance: 3 }
+      - { type: give, item: golden_apple, amount: 2 }
+
+  - name: Великий подарунок (100+ монет) → гроза
+    on: gift
+    minDiamonds: 100
+    perGift: false
+    cooldown: 10
+    actions:
+      - { type: message, style: title, text: "⚡ {nickname} ⚡", color: light_purple }
+      - { type: weather, weather: thunder, seconds: 120 }
+      - { type: wait, seconds: 2 }
+      - { type: lightning, amount: 2, distance: 5 }
+
+  - name: Galaxy+ (1000+ монет) → спустошувач
+    on: gift
+    minDiamonds: 1000
+    actions:
+      - { type: spawn, mob: ravager, amount: 1, nameTag: true, distance: 6 }
+
+  # Команди в чаті
+  - name: "!tnt"
+    on: comment
+    match: "!tnt"
+    userCooldown: 30
+    actions:
+      - { type: tnt, amount: 1, fuse: 3, height: 4 }
+      - { type: message, style: chat, text: "💣 {nickname} скидає динаміт!", color: red }
+
+  - name: "!say"
+    on: comment
+    match: ["!say", "!msg"]
+    userCooldown: 10
+    actions:
+      - type: command
+        command: 'tellraw @a [{"text":"[TikTok] {nickname}: ","color":"aqua"},{"text":"{args}","color":"white"}]'
+
+  - name: "!day"
+    on: comment
+    match: ["!day", "!день"]
+    cooldown: 60
+    actions:
+      - { type: time, time: day }
+
+  - name: "!night"
+    on: comment
+    match: ["!night", "!ніч"]
+    cooldown: 60
+    actions:
+      - { type: time, time: midnight }
+
+  # Вподобайки
+  - name: Кожні 100 вподобайок → курка
+    on: like
+    every: 100
+    actions:
+      - { type: spawn, mob: chicken, amount: 1, nameTag: false, distance: 2 }
+
+  - name: Кожні 1000 вподобайок → швидкість
+    on: like
+    every: 1000
+    actions:
+      - { type: effect, effect: speed, seconds: 30, level: 2 }
+      - { type: message, style: actionbar, text: "❤ {totalLikes} вподобайок!", color: red }
+
+  # Підписки та поширення
+  - name: Підписка → серця
+    on: follow
+    actions:
+      - { type: message, style: chat, text: "➕ {nickname} підписується!", color: green }
+      - { type: command, command: "execute at {player} run particle minecraft:heart ~ ~2 ~ 1 0.5 1 0 20" }
+      - { type: sound, sound: entity.player.levelup, volume: 1, pitch: 1 }
+
+  - name: Поширення → хліб
+    on: share
+    userCooldown: 60
+    actions:
+      - { type: give, item: bread, amount: 3 }
+      - { type: message, style: chat, text: "↗ {nickname} поширює стрім", color: green }
+
+  - name: Платна підписка → тотем
+    on: subscribe
+    actions:
+      - { type: give, item: totem_of_undying, amount: 1 }
+      - { type: message, style: title, text: "⭐ {nickname} оформлює підписку!", color: gold }
+
+  - name: Глядач зайшов
+    on: join
+    enabled: false   # входів дуже багато; увімкніть, якщо потрібно
+    actions:
+      - { type: message, style: actionbar, text: "👋 {nickname} заходить", color: gray }
+
+  - name: Міст під’єднано
+    on: connected
+    actions:
+      - { type: message, style: chat, text: "✔ TikTok LIVE під’єднано", color: green }

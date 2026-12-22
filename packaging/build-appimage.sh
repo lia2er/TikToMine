@@ -64,7 +64,8 @@ mv "$BUILD/node-$NODE_VERSION-linux-$NODE_ARCH/LICENSE" "$APPDIR/usr/bin/node.LI
 rm -rf "$BUILD/node-$NODE_VERSION-linux-$NODE_ARCH"
 
 cp -r "$ROOT/src" "$ROOT/public" "$APP/"
-cp "$ROOT/package.json" "$ROOT/package-lock.json" "$ROOT/config.example.yml" "$ROOT/README.md" "$APP/"
+cp "$ROOT/package.json" "$ROOT/package-lock.json" "$ROOT/config.example.yml" "$ROOT/config.example.uk.yml" \
+   "$ROOT/README.md" "$ROOT/README.uk.md" "$APP/"
 # Pure JavaScript dependencies: the same files work on every CPU.
 (cd "$APP" && npm ci --omit=dev --ignore-scripts --no-audit --no-fund --loglevel=error)
 # Trim files that are only useful for development.

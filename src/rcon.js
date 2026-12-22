@@ -5,6 +5,7 @@
 
 import net from 'node:net';
 import { EventEmitter } from 'node:events';
+import { tr } from './messages.js';
 
 const TYPE_AUTH = 3;
 const TYPE_COMMAND = 2;
@@ -63,7 +64,7 @@ export class RconClient extends EventEmitter {
   stop() {
     this.stopped = true;
     clearTimeout(this.reconnectTimer);
-    this._teardown(new Error('RCON client stopped'));
+    this._teardown(new Error(tr('rcon.stopped')));
   }
 
   /** Reconfigure (e.g. after config reload). Reconnects only if something changed. */
@@ -71,7 +72,7 @@ export class RconClient extends EventEmitter {
     const changed = ['host', 'port', 'password'].some((k) => opts[k] !== this.opts[k]);
     this.opts = { ...this.opts, ...opts };
     if (changed && !this.stopped) {
-      this._teardown(new Error('RCON settings changed'));
+      this._teardown(new Error(tr('rcon.settingsChanged')));
       clearTimeout(this.reconnectTimer);
       this._connect();
     }
@@ -82,7 +83,7 @@ export class RconClient extends EventEmitter {
     const { host, port, password } = this.opts;
     if (!password) {
       // Minecraft never enables RCON without a password; wait for the config to be filled in.
-      this.lastError = 'Set rcon.password in config.yml (same as rcon.password in server.properties)';
+      this.lastError = tr('rcon.noPassword');
       this.emit('error', new Error(this.lastError));
       return;
     }
@@ -97,7 +98,7 @@ export class RconClient extends EventEmitter {
       try {
         const authId = this.nextId++;
         const res = await this._send(authId, TYPE_AUTH, password);
-        if (res.id === -1) throw new Error('RCON authentication failed: wrong rcon.password');
+        if (res.id === -1) throw new Error(tr('rcon.authFailed'));
         this.connected = true;
         this.lastError = null;
         this.emit('connected');
@@ -132,13 +133,13 @@ export class RconClient extends EventEmitter {
       }
     });
 
-    socket.on('timeout', () => this._teardown(new Error(`RCON connection to ${host}:${port} timed out`)));
+    socket.on('timeout', () => this._teardown(new Error(tr('rcon.timeout', { addr: `${host}:${port}` }))));
     socket.on('error', (err) => {
       this.lastError = err.code === 'ECONNREFUSED'
-        ? `Cannot reach RCON at ${host}:${port} (is the server running with enable-rcon=true?)`
+        ? tr('rcon.refused', { addr: `${host}:${port}` })
         : err.message;
     });
-    socket.on('close', () => this._teardown(new Error(this.lastError || 'RCON connection closed')));
+    socket.on('close', () => this._teardown(new Error(this.lastError || tr('rcon.closed'))));
   }
 
   _teardown(err, slow = false) {
@@ -164,10 +165,10 @@ export class RconClient extends EventEmitter {
 
   _send(id, type, body) {
     return new Promise((resolve, reject) => {
-      if (!this.socket) return reject(new Error('RCON not connected'));
+      if (!this.socket) return reject(new Error(tr('rcon.notConnected')));
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new Error('RCON request timed out'));
+        reject(new Error(tr('rcon.requestTimeout')));
       }, this.opts.timeoutMs);
       this.pending.set(id, { resolve, reject, timer, type });
       this.socket.write(encodePacket(id, type, body));
@@ -176,11 +177,11 @@ export class RconClient extends EventEmitter {
 
   /** Runs one Minecraft command (no leading slash needed) and returns the server's reply text. */
   async command(cmd) {
-    if (!this.connected) throw new Error(this.lastError || 'RCON not connected');
+    if (!this.connected) throw new Error(this.lastError || tr('rcon.notConnected'));
     let text = String(cmd).trim();
     if (text.startsWith('/')) text = text.slice(1);
     if (Buffer.byteLength(text, 'utf8') > MAX_BODY) {
-      throw new Error(`Command is longer than ${MAX_BODY} bytes, which RCON does not allow`);
+      throw new Error(tr('rcon.tooLong', { n: MAX_BODY }));
     }
     const res = await this._send(this.nextId++, TYPE_COMMAND, text);
     return res.body;

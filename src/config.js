@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import nodePath from 'node:path';
 import YAML from 'yaml';
 import { compileAction } from '../public/actions.js';
+import { tr } from './messages.js';
+import { normalizeLanguage } from '../public/i18n.js';
 
 export const EVENT_TYPES = ['gift', 'comment', 'like', 'follow', 'share', 'join', 'subscribe', 'connected'];
 
@@ -28,6 +30,7 @@ const DEFAULTS = {
     host: '127.0.0.1',
     port: 8787,
   },
+  language: 'auto', // auto (follow the computer), en or uk
   textures: {
     jar: '', // Minecraft client .jar to take preview pictures from; empty = find it automatically
   },
@@ -46,11 +49,11 @@ const toList = (v) => (v === undefined || v === null ? [] : Array.isArray(v) ? v
 
 /** Validates and normalizes one rule. Throws with a readable message on error. */
 export function normalizeRule(raw, index) {
-  const where = `rules[${index}]${raw?.name ? ` ("${raw.name}")` : ''}`;
-  if (!raw || typeof raw !== 'object') throw new Error(`${where} must be a mapping`);
+  const where = `${tr('rule.where', { i: index })}${raw?.name ? ` ("${raw.name}")` : ''}`;
+  if (!raw || typeof raw !== 'object') throw new Error(tr('rule.notMapping', { where }));
   const on = String(raw.on || '').toLowerCase();
   if (!EVENT_TYPES.includes(on)) {
-    throw new Error(`${where}: "on" must be one of ${EVENT_TYPES.join(', ')} (got "${raw.on ?? ''}")`);
+    throw new Error(tr('rule.badOn', { where, list: EVENT_TYPES.join(', '), got: raw.on ?? '' }));
   }
   // "actions" (from the dashboard editor) are turned into commands; hand-written "commands" follow them.
   const actions = toList(raw.actions);
@@ -58,16 +61,16 @@ export function normalizeRule(raw, index) {
     try {
       return compileAction(a);
     } catch (e) {
-      throw new Error(`${where}: action ${i + 1}: ${e.message}`);
+      throw new Error(tr('rule.badAction', { where, i: i + 1, error: e.code ? tr(e.code, e.vars) : e.message }));
     }
   });
   const commands = [...compiled, ...toList(raw.commands)];
-  if (commands.length === 0) throw new Error(`${where}: needs at least one action or entry under "commands"`);
+  if (commands.length === 0) throw new Error(tr('rule.noActions', { where }));
   for (const c of toList(raw.commands)) {
     const ok = typeof c === 'string'
       || (Array.isArray(c) && c.every((x) => typeof x === 'string' || (x && typeof x.wait === 'number')))
       || (c && typeof c === 'object' && typeof c.wait === 'number');
-    if (!ok) throw new Error(`${where}: each command must be a string, a list of strings, or {wait: seconds}`);
+    if (!ok) throw new Error(tr('rule.badCommand', { where }));
   }
 
   const rule = {
@@ -93,7 +96,7 @@ export function normalizeRule(raw, index) {
   if (on === 'comment') {
     rule.matchMode = String(raw.matchMode || 'command').toLowerCase();
     if (!['command', 'exact', 'contains', 'regex', 'any'].includes(rule.matchMode)) {
-      throw new Error(`${where}: matchMode must be command, exact, contains, regex or any`);
+      throw new Error(tr('rule.badMatchMode', { where }));
     }
     rule.match = toList(raw.match).map(String);
     if (rule.match.length === 0) rule.matchMode = 'any';
@@ -101,7 +104,7 @@ export function normalizeRule(raw, index) {
       try {
         rule.regexes = rule.match.map((m) => new RegExp(m, 'i'));
       } catch (e) {
-        throw new Error(`${where}: invalid regex: ${e.message}`);
+        throw new Error(tr('rule.badRegex', { where, error: e.message }));
       }
     }
   }
@@ -124,7 +127,11 @@ export function normalizeConfig(raw) {
   cfg.rcon.password = String(cfg.rcon.password ?? '');
   if (cfg.rcon.password === 'change-me') cfg.rcon.password = '';
   if (!['live', 'end'].includes(cfg.tiktok.streakMode)) {
-    throw new Error('tiktok.streakMode must be "live" or "end"');
+    throw new Error(tr('config.streakMode'));
+  }
+  const lang = String(cfg.language ?? 'auto').trim().toLowerCase();
+  if (lang !== 'auto' && lang !== '' && !normalizeLanguage(lang)) {
+    throw new Error(tr('config.language'));
   }
   cfg.rules = toList(cfg.rules).map(normalizeRule);
   return cfg;
@@ -135,7 +142,7 @@ function readYaml(file) {
   try {
     return YAML.parse(text) || {};
   } catch (e) {
-    throw new Error(`${file} is not valid YAML: ${e.message}`);
+    throw new Error(tr('config.notYaml', { file, error: e.message }));
   }
 }
 
@@ -152,7 +159,7 @@ export const isDefaultProfile = (name) => !name || String(name).trim().toLowerCa
 export function validateProfileName(name) {
   const n = String(name ?? '').trim();
   if (!/^[\p{L}\p{N}][\p{L}\p{N} _-]{0,39}$/u.test(n)) {
-    throw new Error('Profile names can use letters, numbers, spaces, - and _ (max 40 characters)');
+    throw new Error(tr('profile.badName'));
   }
   return n;
 }
@@ -197,10 +204,10 @@ export function loadConfig(path, opts = {}) {
     try {
       file = profileFile(path, name);
     } catch (e) {
-      warnings.push(`Profile "${name}": ${e.message}. Using Default.`);
+      warnings.push(tr('profile.invalid', { name, error: e.message }));
     }
     if (file && !fs.existsSync(file)) {
-      warnings.push(`Profile "${name}" not found (${file}). Using Default.`);
+      warnings.push(tr('profile.notFound', { name, file }));
       file = null;
     }
     if (file) {

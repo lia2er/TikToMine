@@ -5,6 +5,7 @@
 import { EventEmitter } from 'node:events';
 import { TikTokLiveConnection, WebcastEvent, ControlEvent } from 'tiktok-live-connector';
 import { imageUrl } from './giftimages.js';
+import { tr } from './messages.js';
 
 export function normalizeUser(u) {
   return {
@@ -107,7 +108,7 @@ export class TikTokSource extends EventEmitter {
     this.active = true;
     if (!this.cfg.username) {
       this.state = 'stopped';
-      this.lastError = 'Set tiktok.username in config.yml';
+      this.lastError = tr('tt.noUser');
       this.emit('status');
       return;
     }
@@ -169,9 +170,9 @@ export class TikTokSource extends EventEmitter {
       if (this.conn !== conn) return;
       const name = err?.constructor?.name || '';
       const msg = name === 'UserOfflineError'
-        ? `@${this.cfg.username} is not live right now`
+        ? tr('tt.offline', { user: this.cfg.username })
         : `${name ? name + ': ' : ''}${err?.message || err}`;
-      this._retry(`${msg}. Retrying in ${this.cfg.reconnectSeconds}s`);
+      this._retry(tr('tt.retry', { error: msg, n: this.cfg.reconnectSeconds }));
     }
   }
 
@@ -179,7 +180,7 @@ export class TikTokSource extends EventEmitter {
     const emit = (e) => this.emit('event', e);
     const guard = (fn) => (msg) => {
       if (this.conn !== conn || this._dedupe(msg)) return;
-      try { fn(msg); } catch (err) { this.emit('warn', `Could not read a TikTok event: ${err.message}`); }
+      try { fn(msg); } catch (err) { this.emit('warn', tr('tt.badEvent', { error: err.message })); }
     };
 
     conn.on(WebcastEvent.GIFT, guard((msg) => {
@@ -219,11 +220,11 @@ export class TikTokSource extends EventEmitter {
 
     conn.on(WebcastEvent.STREAM_END, () => {
       if (this.conn !== conn) return;
-      this._retry('The LIVE ended. Waiting for the next one');
+      this._retry(tr('tt.ended'));
     });
     conn.on(ControlEvent.DISCONNECTED, (info) => {
       if (this.conn !== conn || this.stopped) return;
-      this._retry(`Disconnected from TikTok${info?.reason ? ` (${info.reason})` : ''}. Reconnecting in ${this.cfg.reconnectSeconds}s`);
+      this._retry(tr('tt.retry', { error: `${tr('tt.disconnected')}${info?.reason ? ` (${info.reason})` : ''}`, n: this.cfg.reconnectSeconds }));
     });
     conn.on(ControlEvent.ERROR, (err) => {
       // Errors while connecting are reported once by _connect(); only surface errors on a live connection.

@@ -12,8 +12,9 @@
 <canvas id="c"></canvas>
 <script type="module">
 // Add this page to OBS as a Browser Source. Settings come from the address, e.g.
-// /overlay?width=900&columns=2&title=Gift%20rewards&scale=1&bg=transparent&coins=1
+// /overlay?width=900&columns=2&title=Gift%20rewards&scale=1&bg=transparent&coins=1  (add &lang=uk or &lang=en to fix the language)
 import { buildCards, drawPreview, DEFAULT_OPTIONS } from './preview.js';
+import { createT, normalizeLanguage } from './i18n.js';
 
 const q = new URLSearchParams(location.search);
 const bool = (k, d) => (q.has(k) ? !['0', 'false', 'no', ''].includes(q.get(k)) : d);
@@ -29,6 +30,7 @@ const options = {
   cardOpacity: q.has('opacity') ? Number(q.get('opacity')) : DEFAULT_OPTIONS.cardOpacity,
 };
 const only = q.get('on') ? q.get('on').split(',') : null; // e.g. on=gift,like
+const fixedLang = normalizeLanguage(q.get('lang')); // lang=uk; default: the dashboard's language
 
 const canvas = document.getElementById('c');
 let busy = false;
@@ -37,10 +39,11 @@ async function render() {
   if (busy) { again = true; return; }
   busy = true;
   try {
-    const data = await (await fetch('/api/preview-data', { cache: 'no-store' })).json();
+    const data = await (await fetch(`/api/preview-data${fixedLang ? `?lang=${fixedLang}` : ''}`, { cache: 'no-store' })).json();
+    const t = createT(data.language);
     const rules = only ? data.rules.filter((r) => only.includes(r.on)) : data.rules;
-    const cards = buildCards(rules, { gifts: data.gifts, giftImages: data.giftImages, showMinor: options.showMinor });
-    await drawPreview(canvas, cards, options, { pixelRatio: window.devicePixelRatio || 1 });
+    const cards = buildCards(rules, { gifts: data.gifts, giftImages: data.giftImages, showMinor: options.showMinor, t, names: data.names });
+    await drawPreview(canvas, cards, options, { pixelRatio: window.devicePixelRatio || 1, t });
   } catch { /* bridge not running: keep the last picture */ }
   busy = false;
   if (again) { again = false; render(); }
@@ -51,6 +54,7 @@ render();
 function listen() {
   const es = new EventSource('/api/events');
   es.addEventListener('rules', render);
+  es.addEventListener('language', render);
   es.addEventListener('status', (e) => {
     const p = JSON.parse(e.data).profile;
     if (p !== listen.profile) { listen.profile = p; render(); }

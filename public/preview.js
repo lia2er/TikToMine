@@ -2,6 +2,8 @@
 // OBS overlay page. Minecraft pictures come from /tex/... (the user's own game files), gift
 // pictures from /gift-image/... ; anything missing falls back to a drawn icon.
 
+import { createT } from './i18n.js';
+
 export const DEFAULT_OPTIONS = {
   width: 900,
   columns: 2,
@@ -17,11 +19,15 @@ export const DEFAULT_OPTIONS = {
 const toList = (v) => (v === undefined || v === null || v === '' ? [] : Array.isArray(v) ? v : [v]);
 const idOf = (s) => String(s || '').toLowerCase().trim().replace(/^minecraft:/, '').replace(/\s+/g, '_');
 const pretty = (s) => idOf(s).split('_').filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
-const EFFECT_NAMES = { instant_health: 'Heal', instant_damage: 'Damage', regeneration: 'Regen', fire_resistance: 'Fire Resist', water_breathing: 'Water Breath', jump_boost: 'Jump Boost', slow_falling: 'Slow Falling' };
+// Language for the card text and Minecraft names, set by buildCards (which runs synchronously).
+let T = createT('en');
+let NAMES = null;
+const nameOf = (kind, id) => NAMES?.[kind]?.[idOf(id)] || pretty(id);
 const INSTANT = new Set(['instant_health', 'instant_damage', 'saturation']);
 function effectReward(effect, level, seconds) {
   const id = idOf(effect);
-  return { tex: `effect/${id}`, label: `${EFFECT_NAMES[id] || pretty(id)}${level > 1 ? ' ' + roman(level) : ''}`, sub: INSTANT.has(id) || !seconds ? '' : `${seconds}s` };
+  const name = T.has(`eff.${id}`) ? T(`eff.${id}`) : nameOf('effect', id);
+  return { tex: `effect/${id}`, label: `${name}${level > 1 ? ' ' + roman(level) : ''}`, sub: INSTANT.has(id) || !seconds ? '' : T('card.seconds', { n: seconds }) };
 }
 const roman = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'][n] || String(n);
 
@@ -39,43 +45,53 @@ function fromCommand(cmd) {
   const c = String(cmd).replace(/^\//, '');
   let m;
   if ((m = /\bsummon\s+(?:minecraft:)?([a-z0-9_]+)/.exec(c))) {
-    if (m[1] === 'lightning_bolt') return { draw: 'bolt', label: 'Lightning' };
-    if (m[1] === 'tnt') return { tex: 'item/tnt', label: 'TNT' };
-    return { tex: `mob/${m[1]}`, label: pretty(m[1]), letter: true };
+    if (m[1] === 'lightning_bolt') return { draw: 'bolt', label: T('card.lightning') };
+    if (m[1] === 'tnt') return { tex: 'item/tnt', label: nameOf('item', 'tnt') };
+    return { tex: `mob/${m[1]}`, label: nameOf('mob', m[1]), letter: true };
   }
-  if ((m = /^give\s+\S+\s+(?:minecraft:)?([a-z0-9_]+)(?:\[[^\]]*\])?(?:\s+(\d+))?/.exec(c))) return { tex: `item/${m[1]}`, label: pretty(m[1]), count: Number(m[2] || 1) };
+  if ((m = /^give\s+\S+\s+(?:minecraft:)?([a-z0-9_]+)(?:\[[^\]]*\])?(?:\s+(\d+))?/.exec(c))) return { tex: `item/${m[1]}`, label: nameOf('item', m[1]), count: Number(m[2] || 1) };
   if ((m = /^effect\s+give\s+\S+\s+(?:minecraft:)?([a-z0-9_]+)(?:\s+(\d+))?(?:\s+(\d+))?/.exec(c))) return effectReward(m[1], Number(m[3] || 0) + 1, m[2]);
   if ((m = /^weather\s+(clear|rain|thunder)/.exec(c))) return weatherIcon(m[1]);
   if ((m = /^time\s+set\s+(\w+)/.exec(c))) return timeIcon(m[1]);
   // Things viewers notice but that aren't really a reward: shown only when nothing else is.
-  if (/^(tellraw|title|say|me|msg|tell|w)\b/.test(c) || /\brun\s+(tellraw|title|say)\b/.test(c)) return { draw: 'bubble', label: /title/.test(c) ? 'Title' : 'Shout-out', minor: true };
-  if (/\bplaysound\b/.test(c)) return { draw: 'note', label: 'Sound', minor: true };
-  if (/\bparticle\s+(?:minecraft:)?([a-z0-9_]+)/.test(c)) return { draw: /heart/.test(c) ? 'heart' : 'star', label: 'Particles', minor: true };
+  if (/^(tellraw|title|say|me|msg|tell|w)\b/.test(c) || /\brun\s+(tellraw|title|say)\b/.test(c)) return { draw: 'bubble', label: /title/.test(c) ? T('card.title') : T('card.shoutout'), minor: true };
+  if (/\bplaysound\b/.test(c)) return { draw: 'note', label: T('card.sound'), minor: true };
+  if (/\bparticle\s+(?:minecraft:)?([a-z0-9_]+)/.test(c)) return { draw: /heart/.test(c) ? 'heart' : 'star', label: T('card.particles'), minor: true };
   return null;
 }
 
-const weatherIcon = (w) => ({ draw: w === 'clear' ? 'sun' : w === 'thunder' ? 'storm' : 'cloud', label: w === 'clear' ? 'Clear sky' : w === 'thunder' ? 'Thunderstorm' : 'Rain' });
-const timeIcon = (t) => ({ draw: /night|midnight|1[3-9]\d{3}|2[0-3]\d{3}/.test(t) ? 'moon' : 'sun', label: /night|midnight/.test(t) ? 'Night' : /noon/.test(t) ? 'Noon' : /day/.test(t) ? 'Day' : `Time ${t}` });
+const weatherIcon = (w) => ({ draw: w === 'clear' ? 'sun' : w === 'thunder' ? 'storm' : 'cloud', label: T(w === 'clear' ? 'card.clear' : w === 'thunder' ? 'card.storm' : 'card.rain') });
+const timeIcon = (t) => ({
+  draw: /night|midnight|1[3-9]\d{3}|2[0-3]\d{3}/.test(t) ? 'moon' : 'sun',
+  label: /night|midnight/.test(t) ? T('card.night') : /noon/.test(t) ? T('card.noon') : /day/.test(t) ? T('card.day') : T('card.time', { t }),
+});
 
 function rewardsOf(action) {
   const n = (v, d = 1) => Math.max(1, Number(v) || d);
   switch (action.type) {
-    case 'spawn': return [{ tex: `mob/${idOf(action.mob)}`, label: pretty(action.mob), count: n(action.amount), letter: true }];
-    case 'give': return [{ tex: `item/${idOf(action.item)}`, label: pretty(action.item), count: n(action.amount) }];
+    case 'spawn': return [{ tex: `mob/${idOf(action.mob)}`, label: nameOf('mob', action.mob), count: n(action.amount), letter: true }];
+    case 'give': return [{ tex: `item/${idOf(action.item)}`, label: nameOf('item', action.item), count: n(action.amount) }];
     case 'effect': return [effectReward(action.effect, n(action.level), n(action.seconds, 30))];
-    case 'tnt': return [{ tex: 'item/tnt', label: 'TNT', count: n(action.amount) }];
-    case 'lightning': return [{ draw: 'bolt', label: 'Lightning', count: n(action.amount) }];
+    case 'tnt': return [{ tex: 'item/tnt', label: nameOf('item', 'tnt'), count: n(action.amount) }];
+    case 'lightning': return [{ draw: 'bolt', label: T('card.lightning'), count: n(action.amount) }];
     case 'weather': return [weatherIcon(action.weather)];
     case 'time': return [timeIcon(action.time)];
-    case 'message': return [{ draw: 'bubble', label: action.style === 'chat' ? 'Shout-out' : 'Title', minor: true }];
-    case 'sound': return [{ draw: 'note', label: 'Sound', minor: true }];
+    case 'message': return [{ draw: 'bubble', label: action.style === 'chat' ? T('card.shoutout') : T('card.title'), minor: true }];
+    case 'sound': return [{ draw: 'note', label: T('card.sound'), minor: true }];
     case 'command': return String(action.command || '').split(/\r?\n/).map(fromCommand).filter(Boolean);
     default: return [];
   }
 }
 
 /** Raw rules (as in config.yml) → cards to draw. */
-export function buildCards(rules, { gifts = [], giftImages = [], showMinor = false } = {}) {
+/**
+ * @param {object} [opts] gifts (names and coin values), giftImages (saved picture names), showMinor,
+ *   t (translator from i18n.js, default English), names (Minecraft names from /api/mc-names)
+ */
+export function buildCards(rules, { gifts = [], giftImages = [], showMinor = false, t, names } = {}) {
+  T = t || createT('en');
+  NAMES = names || null;
+  const locale = T.lang === 'uk' ? 'uk-UA' : 'en-US';
   const coinsOf = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
   const haveImg = new Set(giftImages);
   const cards = [];
@@ -94,30 +110,30 @@ export function buildCards(rules, { gifts = [], giftImages = [], showMinor = fal
           if (coins.length === names.length) trigger.coins = Math.min(...coins) === Math.max(...coins) ? `${coins[0]}` : `${Math.min(...coins)}–${Math.max(...coins)}`;
         } else if (lo || hi !== null) {
           trigger.items = [{ draw: 'coin' }];
-          trigger.label = hi !== null ? `${lo}–${hi} coins` : `${lo}+ coins`;
-          trigger.sub = 'any gift';
+          trigger.label = hi !== null ? T('card.coinsRange', { lo, hi }) : T('card.coinsMin', { n: lo });
+          trigger.sub = T('card.anyGiftSub');
         } else {
           trigger.items = [{ draw: 'gift' }];
-          trigger.label = 'Any gift';
+          trigger.label = T('card.anyGift');
         }
         break;
       }
       case 'like':
         trigger.items = [{ draw: 'heart' }];
-        trigger.label = Number(r.every) > 0 ? `${Number(r.every).toLocaleString('en-US')} likes` : 'Likes';
-        if (r.perUser) trigger.sub = 'per viewer';
+        trigger.label = Number(r.every) > 0 ? T('card.likes', { count: Number(r.every), n: Number(r.every).toLocaleString(locale) }) : T('card.likesPlain');
+        if (r.perUser) trigger.sub = T('card.perViewer');
         break;
       case 'comment': {
         const m = toList(r.match).map(String);
         trigger.items = [{ draw: 'bubble' }];
-        trigger.label = (r.matchMode || 'command') === 'any' || !m.length ? 'Any comment' : m.slice(0, 2).join(' / ');
-        trigger.sub = 'type in chat';
+        trigger.label = (r.matchMode || 'command') === 'any' || !m.length ? T('card.anyComment') : m.slice(0, 2).join(' / ');
+        trigger.sub = T('card.typeInChat');
         break;
       }
-      case 'follow': trigger.items = [{ draw: 'follow' }]; trigger.label = 'Follow'; break;
-      case 'share': trigger.items = [{ draw: 'share' }]; trigger.label = 'Share'; break;
-      case 'subscribe': trigger.items = [{ draw: 'star' }]; trigger.label = 'Subscribe'; break;
-      case 'join': trigger.items = [{ draw: 'user' }]; trigger.label = 'Join'; break;
+      case 'follow': trigger.items = [{ draw: 'follow' }]; trigger.label = T('card.follow'); break;
+      case 'share': trigger.items = [{ draw: 'share' }]; trigger.label = T('card.share'); break;
+      case 'subscribe': trigger.items = [{ draw: 'star' }]; trigger.label = T('card.subscribe'); break;
+      case 'join': trigger.items = [{ draw: 'user' }]; trigger.label = T('card.join'); break;
       default: continue;
     }
     const actions = [...toList(r.actions), ...toList(r.commands).flatMap((c) => (typeof c === 'string' ? [{ type: 'command', command: c }] : Array.isArray(c) ? [{ type: 'command', command: c.join('\n') }] : []))];
@@ -128,7 +144,7 @@ export function buildCards(rules, { gifts = [], giftImages = [], showMinor = fal
     // Messages and sounds only show when asked, or when the rule does nothing else.
     let rewards = showMinor || !major.length ? all : major;
     if (!random && repeat > 1) rewards = rewards.map((x) => (x.minor ? x : { ...x, count: (x.count || 1) * repeat }));
-    if (!rewards.length) rewards = [{ draw: 'command', label: r.name || 'Surprise' }];
+    if (!rewards.length) rewards = [{ draw: 'command', label: r.name || T('card.surprise') }];
     if (!showMinor && rewards.every((x) => x.minor) && rewards.length > 1) rewards = rewards.slice(0, 1);
     cards.push({ name: r.name || '', trigger, rewards, random });
   }
@@ -376,7 +392,7 @@ function countBadge(ctx, n, x, y, size) {
  * @param {HTMLCanvasElement} canvas
  * @param {object[]} cards from buildCards
  * @param {object} options see DEFAULT_OPTIONS
- * @param {{pixelRatio?:number, base?:string}} [env]
+ * @param {{pixelRatio?:number, base?:string, t?:Function}} [env] t: translator for "one of" etc.
  */
 export async function drawPreview(canvas, cards, options = {}, env = {}) {
   const o = { ...DEFAULT_OPTIONS, ...options };
@@ -404,7 +420,7 @@ export async function drawPreview(canvas, cards, options = {}, env = {}) {
 
   if (o.title) text(ctx, o.title, W / 2, pad + 36 * s, { size: 30 * s, weight: 800, align: 'center', maxW: W - pad * 2 });
   if (!cards.length) {
-    text(ctx, 'No rules to show yet', W / 2, pad + titleH + cardH / 2 + 8 * s, { size: 18 * s, align: 'center', color: '#c7ccd6' });
+    text(ctx, (env.t || createT('en'))('card.empty'), W / 2, pad + titleH + cardH / 2 + 8 * s, { size: 18 * s, align: 'center', color: '#c7ccd6' });
     return { width: W, height: H };
   }
 
@@ -412,12 +428,12 @@ export async function drawPreview(canvas, cards, options = {}, env = {}) {
   cards.forEach((card, i) => {
     const cx = pad + (i % cols) * (cardW + gap);
     const cy = pad + titleH + Math.floor(i / cols) * (cardH + gap);
-    drawCard(ctx, card, cx, cy, cardW, cardH, s, o);
+    drawCard(ctx, card, cx, cy, cardW, cardH, s, o, env.t || createT('en'));
   });
   return { width: W, height: H };
 }
 
-function drawCard(ctx, card, x, y, w, h, s, o) {
+function drawCard(ctx, card, x, y, w, h, s, o, tx) {
   const accent = ACCENT[card.trigger.kind] || '#4fd1a5';
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,.35)';
@@ -446,15 +462,23 @@ function drawCard(ctx, card, x, y, w, h, s, o) {
     else drawIcon(ctx, it.draw || 'gift', px, iy, icon);
   });
   const textX = ix + icon + step * Math.max(0, n - 1) + 12 * s;
-  const leftW = Math.min(w * 0.46, Math.max(w * 0.34, 210 * s));
+  const leftW = Math.min(w * 0.5, Math.max(w * 0.38, 230 * s));
   const textMax = x + leftW - textX - 8 * s;
   const hasSub = (o.showCoins && t.coins) || t.sub;
-  text(ctx, t.label, textX, y + h / 2 + (hasSub ? 0 : 7 * s), { size: 19 * s, minSize: 14 * s, weight: 800, maxW: textMax });
+  // Long names (common in Ukrainian) go on two lines when there is room, otherwise shrink.
+  ctx.font = `800 ${15 * s}px ${FONT}`;
+  const split = !hasSub && ctx.measureText(t.label).width > textMax ? twoLines(ctx, t.label, textMax) : null;
+  if (split) {
+    text(ctx, split[0], textX, y + h / 2 - 3 * s, { size: 16 * s, minSize: 14 * s, weight: 800, maxW: textMax });
+    text(ctx, split[1], textX, y + h / 2 + 16 * s, { size: 16 * s, minSize: 14 * s, weight: 800, maxW: textMax });
+  } else {
+    text(ctx, t.label, textX, y + h / 2 + (hasSub ? 0 : 7 * s), { size: 19 * s, minSize: 13 * s, weight: 800, maxW: textMax });
+  }
   if (o.showCoins && t.coins) {
     drawIcon(ctx, 'coin', textX, y + h / 2 + 8 * s, 16 * s);
-    text(ctx, `${t.coins}${t.sub ? ` · ${t.sub}` : ''}`, textX + 20 * s, y + h / 2 + 22 * s, { size: 14 * s, weight: 700, color: '#f5c55a', maxW: textMax - 20 * s });
+    text(ctx, `${t.coins}${t.sub ? ` · ${t.sub}` : ''}`, textX + 20 * s, y + h / 2 + 22 * s, { size: 14 * s, minSize: 11 * s, weight: 700, color: '#f5c55a', maxW: textMax - 20 * s });
   } else if (t.sub) {
-    text(ctx, t.sub, textX, y + h / 2 + 22 * s, { size: 14 * s, weight: 600, color: '#aeb5c2', maxW: textMax });
+    text(ctx, t.sub, textX, y + h / 2 + 22 * s, { size: 14 * s, minSize: 11 * s, weight: 600, color: '#aeb5c2', maxW: textMax });
   }
 
   // Arrow
@@ -471,7 +495,7 @@ function drawCard(ctx, card, x, y, w, h, s, o) {
   const top = y + (o.showNames && card.name ? 12 * s : 10 * s);
   if (card.random) {
     drawIcon(ctx, 'random', rx, top + 2 * s, 30 * s);
-    text(ctx, 'one of', rx + 15 * s, top + 48 * s, { size: 11 * s, weight: 700, color: '#c7a6ff', align: 'center' });
+    text(ctx, tx('card.oneOf'), rx + 15 * s, top + 48 * s, { size: 11 * s, weight: 700, color: '#c7a6ff', align: 'center' });
     rx += 36 * s;
   }
   const nr = card.rewards.length;
