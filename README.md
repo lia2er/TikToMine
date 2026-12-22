@@ -67,7 +67,7 @@ Raspberry Pi 4/5), put it in its own folder, and make it executable:
 
 ```bash
 chmod +x TikTok-Minecraft-Bridge-*.AppImage
-./TikTok-Minecraft-Bridge-1.0.0-x86_64.AppImage
+./TikTok-Minecraft-Bridge-1.1.0-x86_64.AppImage
 ```
 
 or double-click it in your file manager (you may need to allow it to run as a program in the
@@ -77,6 +77,8 @@ file's properties first). Node.js is included; nothing else to install.
   If that folder isn't writable it uses `~/.config/tiktok-mc-bridge/` instead.
 - On first run it keeps running and opens the dashboard. Edit `config.yml`, save, and it
   picks up the changes. No restart needed.
+- Only one copy runs at a time: starting a new one closes the copy that's already running
+  (for example an older version), so the dashboard always shows the one you just started.
 - Started without a terminal, it opens the dashboard in your browser; stop it with the
   dashboard's **Quit** button. From a terminal, Ctrl+C stops it. Options work the same:
   `./TikTok-Minecraft-Bridge-*.AppImage --offline`.
@@ -340,7 +342,7 @@ language: auto            # en | uk | auto (your computer's language)
 ```
 
 Command-line options: `--config <file>`, `--profile <name>`, `--lang <en|uk>`, `--offline` (no
-TikTok, use the simulator), `--no-dashboard`.
+TikTok, use the simulator), `--no-dashboard`, `--version`.
 
 Next to `config.yml` the bridge keeps `profiles/` (rule profiles), `cache/` (preview pictures; safe
 to delete) and, when started without a terminal, `tiktok-mc-bridge.log`.
@@ -367,6 +369,7 @@ this uses an unofficial connection, the open-source
 | Command shows red in the log | Minecraft rejected it. The reply says why (usually syntax for your version) |
 | Preview shows letters instead of mobs/items | No Minecraft installation found: use **Download from Mojang** in the Preview tab, or set `textures.jar` |
 | A gift has no picture in the preview | It's saved the first time someone sends that gift while you're live, or upload one in the Preview tab |
+| The dashboard looks old (e.g. no Rule editor tab) | An older copy is still running. Version 1.1.0 and newer close it automatically when started; otherwise press **Quit** in the old dashboard (or end the `tiktok-mc-bridge` process) and start the new one. The version is shown next to the title. |
 | Too much happening at once | Lower `queue.maxRepeat`, add `cooldown`, or press Pause / Clear queue |
 
 ## Development

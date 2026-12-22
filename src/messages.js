@@ -7,7 +7,14 @@ const n = (en, uk) => [en, uk];
 
 export const MESSAGES = {
   // Startup and files
-  'start.started': n('tiktok-mc-bridge started', 'tiktok-mc-bridge запущено'),
+  'start.started': n('tiktok-mc-bridge {version} started', 'tiktok-mc-bridge {version} запущено'),
+  'start.replacing': n('Another copy of the bridge ({version}) is already running on port {port}. Closing it so this one takes over…',
+    'Інша копія мосту ({version}) уже працює на порту {port}. Закриваю її, щоб працювала ця…'),
+  'start.olderVersion': n('an older version', 'старіша версія'),
+  'start.replaced': n('The other copy has stopped.', 'Іншу копію зупинено.'),
+  'start.oldWontQuit': n('Another copy of the bridge on port {port} did not stop. Close it (its Quit button, or end the "tiktok-mc-bridge" process), then start this one again.',
+    'Інша копія мосту на порту {port} не зупинилася. Закрийте її (кнопкою «Вийти» або завершивши процес "tiktok-mc-bridge") і запустіть цю знову.'),
+  'start.failedTitle': n('tiktok-mc-bridge could not start', 'tiktok-mc-bridge не вдалося запустити'),
   'start.config': n('Config: {file}', 'Налаштування: {file}'),
   'start.profile': n(
     { one: 'Profile: {name} ({n} rule)', other: 'Profile: {name} ({n} rules)' },
@@ -140,6 +147,8 @@ export const MESSAGES = {
   'dash.forbidden': n('Refused: requests are only accepted from this dashboard', 'Відхилено: запити приймаються лише з цієї панелі'),
   'dash.emptyCommand': n('Type a command first', 'Спершу введіть команду'),
   'dash.notFound': n('Not found', 'Не знайдено'),
+  'dash.portBusy': n('Dashboard port {port} is used by another program. Close it, or set another dashboard.port in config.yml.',
+    'Порт панелі {port} зайнятий іншою програмою. Закрийте її або вкажіть інший dashboard.port у config.yml.'),
   'dash.portInUse': n('Dashboard port {port} is already in use. Change dashboard.port in config.yml.', 'Порт панелі {port} уже зайнятий. Змініть dashboard.port у config.yml.'),
   'dash.error': n('Dashboard: {error}', 'Панель: {error}'),
 
@@ -162,14 +171,16 @@ export const MESSAGES = {
   -p, --profile <name> start with this rule profile (default: the one picked in the dashboard)
   -l, --lang <en|uk>   language for this run (default: language in config.yml)
   --offline            do not connect to TikTok (test rules with the dashboard simulator)
-  --no-dashboard       do not start the web dashboard`,
+  --no-dashboard       do not start the web dashboard
+  -v, --version        show the version`,
     `Використання: tiktok-mc-bridge [параметри]   (з вихідного коду: npm start -- [параметри])
   -c, --config <файл>  файл налаштувань (типово: config.yml поруч із програмою
                        або поруч із файлом .AppImage)
   -p, --profile <назва> запустити з цим профілем правил (типово: вибраний у панелі)
   -l, --lang <en|uk>   мова для цього запуску (типово: language у config.yml)
   --offline            не підключатися до TikTok (перевіряйте правила імітатором у панелі)
-  --no-dashboard       не запускати веб-панель`,
+  --no-dashboard       не запускати веб-панель
+  -v, --version        показати версію`,
   ),
 };
 
