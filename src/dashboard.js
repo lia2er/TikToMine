@@ -80,6 +80,7 @@ export function startDashboard({ host, port }, app) {
       if (req.method === 'GET' && url.pathname === '/api/state') return send(res, 200, app.state());
       if (req.method === 'GET' && url.pathname === '/api/profiles') return send(res, 200, app.profiles.list());
       if (req.method === 'GET' && url.pathname === '/api/rules') return send(res, 200, { rules: app.readRawRules() });
+      if (req.method === 'GET' && url.pathname === '/api/settings') return send(res, 200, app.getSettings());
       if (req.method === 'GET' && url.pathname === '/api/gifts') return send(res, 200, app.giftList());
       if (req.method === 'GET' && url.pathname === '/api/events') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
@@ -124,6 +125,8 @@ export function startDashboard({ host, port }, app) {
           case '/api/clear': return send(res, 200, { cleared: app.engine.clearQueue() });
           case '/api/reset': app.engine.resetState(); return send(res, 200, { ok: true });
           case '/api/reload': return send(res, 200, app.reload());
+          case '/api/settings': return send(res, 200, app.saveSettings(body.values || {}));
+          case '/api/settings/test-rcon': return send(res, 200, await app.testRcon(body));
           case '/api/reconnect': app.reconnectTikTok(); return send(res, 200, { ok: true });
           case '/api/quit': send(res, 200, { ok: true }); setTimeout(() => app.quit(), 100); return undefined;
           default: break;

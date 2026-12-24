@@ -47,6 +47,41 @@
   button.small { padding: 3px 8px; font-size: 12px; }
   button:disabled { opacity: .45; cursor: default; }
   dialog.wide { width: min(880px, 95vw); }
+  main.single { display: block; overflow-y: auto; }
+  .settings { max-width: 880px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 30px; }
+  .st-status { display: flex; align-items: center; gap: 8px; font-weight: 600; margin-bottom: 4px; }
+  .st-status .dot { width: 10px; height: 10px; }
+  .st-msg { margin: 0; } .st-msg.ok { color: var(--accent); } .st-msg.bad { color: var(--err); }
+  .st-more { margin-top: 12px; } .st-more summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+  .st-code { background: var(--panel2); padding: 8px 10px; border-radius: 6px; font-size: 12.5px; margin: 8px 0; }
+  .banner { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 10px 20px 0; padding: 10px 14px; border-radius: 10px; background: rgba(240,180,76,.12); border: 1px solid rgba(240,180,76,.4); }
+  .banner b { color: var(--warn); }
+  .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+  .seg button { padding: 6px 11px; border-radius: 8px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
+  .seg button.on { background: var(--accent); color: #0b1410; border-color: var(--accent); font-weight: 600; }
+  .seg.tiles button { flex-direction: column; min-width: 78px; padding: 8px 10px 6px; gap: 2px; }
+  .seg.tiles .ic { font-size: 20px; line-height: 1.1; }
+  .seg.swatches { gap: 5px; }
+  .seg.swatches button { padding: 3px; border-radius: 7px; }
+  .seg.swatches button .lb { display: none; }
+  .seg.swatches button.on { background: var(--panel); outline: 2px solid var(--accent); outline-offset: 1px; }
+  .seg.swatches button.on .lb { display: inline; color: var(--text); padding: 0 6px 0 2px; font-weight: 600; }
+  .seg .sw { width: 22px; height: 22px; border-radius: 5px; background: var(--sw); border: 1px solid rgba(255,255,255,.25); }
+  .seg.tiles.small button { min-width: 0; }
+  #settingsView a { color: var(--accent); }
+  .pickfield, .typebtn { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; padding: 5px 9px; min-height: 40px; }
+  .typebtn { width: auto; min-height: 34px; font-weight: 600; }
+  .typebtn .ic { font-size: 17px; }
+  .pickfield .pf-pic { width: 28px; height: 28px; display: grid; place-items: center; flex: 0 0 auto; }
+  .pickfield .pf-pic img { max-width: 28px; max-height: 28px; image-rendering: pixelated; }
+  .pickfield .pf-pic .ph { width: 26px; height: 26px; font-size: 13px; }
+  .pickfield .pf-text { flex: 1; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; overflow: hidden; }
+  .pickfield .pf-text b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pickfield .pf-text small { color: var(--muted); font-size: 11px; }
+  .pf-more { color: var(--muted); margin-left: auto; }
+  .gp-tile img.pix { image-rendering: pixelated; width: 44px; height: 44px; max-width: none; }
+  .gp-tile .sb { font-size: 11px; color: var(--muted); word-break: break-all; }
+  .gp-tile .ph.big { width: 48px; height: 48px; font-size: 26px; background: var(--panel3); }
   .gp-head { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
   .gp-head input { flex: 1; }
   .gp-bar { display: flex; gap: 8px; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; }
@@ -159,7 +194,7 @@
 <body>
 <header>
   <h1>TikTok → Minecraft <small id="ver" class="ver"></small></h1>
-  <div class="tabs"><button id="tabLive" class="on" data-i18n="tab.live">Live</button><button id="tabEditor" data-i18n="tab.editor">Rule editor</button><button id="tabPreview" data-i18n="tab.preview">Preview</button></div>
+  <div class="tabs"><button id="tabLive" class="on" data-i18n="tab.live">Live</button><button id="tabEditor" data-i18n="tab.editor">Rule editor</button><button id="tabPreview" data-i18n="tab.preview">Preview</button><button id="tabSettings" data-i18n="tab.settings">Settings</button></div>
   <span class="profile" data-i18n-title="profile.title">
     <select id="profileSel" data-i18n-aria="profile.title"></select>
     <button id="profilesBtn" data-i18n="profile.manage" data-i18n-title="profile.manageTitle">Profiles…</button>
@@ -173,6 +208,12 @@
   <button id="clearBtn" data-i18n="btn.clearQueue" data-i18n-title="btn.clearQueueTitle">Clear queue</button>
   <button id="quitBtn" data-i18n="btn.quit" data-i18n-title="btn.quitTitle">Quit</button>
 </header>
+<div id="setupBanner" class="banner hidden">
+  <b data-i18n="setup.title">Finish setting up:</b>
+  <button id="setupTt" class="small primary" data-i18n="setup.tiktok">Link your TikTok account</button>
+  <button id="setupMc" class="small primary" data-i18n="setup.mc">Connect your Minecraft server</button>
+  <button id="setupPl" class="small primary" data-i18n="setup.player">Enter your Minecraft name</button>
+</div>
 
 <!-- ───────────── LIVE ───────────── -->
 <main id="liveView">
@@ -263,6 +304,84 @@
       <button id="discardBtn" data-i18n="save.discard">Discard changes</button>
       <button class="primary" id="saveBtn" data-i18n="save.apply">Save &amp; apply</button>
     </div>
+  </div>
+</main>
+
+<!-- ───────────── SETTINGS ───────────── -->
+<main id="settingsView" class="hidden single">
+  <div class="settings">
+    <section id="stTikTok">
+      <h2 data-i18n="st.tt.title">TikTok account</h2>
+      <div class="st-status" id="stTtStatus"></div>
+      <label for="stUser" data-i18n="st.tt.user">Your TikTok name</label>
+      <div class="row" style="align-items:center">
+        <input id="stUser" autocomplete="off" spellcheck="false" placeholder="@yourname" data-i18n-ph="st.tt.userPh">
+        <button id="stLink" class="primary" style="flex:0 0 auto" data-i18n="st.tt.link">Link account</button>
+      </div>
+      <div class="hint" data-i18n="st.tt.hint">Type your @name or paste your profile link. No password is needed: the bridge only reads your public LIVE, so you need to be live for it to connect.</div>
+      <div class="buttons" id="stTtLinks"></div>
+      <details class="st-more">
+        <summary data-i18n="st.more">More options</summary>
+        <label data-i18n="st.tt.streak">Gift streaks (holding the Rose button, etc.)</label>
+        <div id="stStreak"></div>
+        <div class="row">
+          <div><label for="stReconnect" data-i18n="st.tt.reconnect">Try again every (seconds) when you're not live</label><input id="stReconnect" type="number" min="5" max="3600"></div>
+          <div><label for="stApiKey" data-i18n="st.tt.apiKey">Euler Stream key (optional)</label><input id="stApiKey" type="password" autocomplete="new-password"></div>
+        </div>
+        <div class="hint" data-i18n="st.tt.apiKeyHint">Only needed if connecting fails with rate-limit or sign errors. Get one at eulerstream.com.</div>
+        <div class="buttons"><button id="stTtSave" data-i18n="st.save">Save</button><span class="hint st-msg" id="stTtMsg"></span></div>
+      </details>
+    </section>
+
+    <section id="stMc">
+      <h2 data-i18n="st.mc.title">Minecraft server</h2>
+      <div class="st-status" id="stMcStatus"></div>
+      <div class="row">
+        <div style="flex:1.6"><label for="stHost" data-i18n="st.mc.host">Server address</label><input id="stHost" spellcheck="false"></div>
+        <div style="flex:.7"><label for="stPort" data-i18n="st.mc.port">RCON port</label><input id="stPort" type="number" min="1" max="65535"></div>
+        <div style="flex:1.4"><label for="stPass" data-i18n="st.mc.pass">RCON password</label><input id="stPass" type="password" autocomplete="new-password"></div>
+      </div>
+      <div class="buttons">
+        <button id="stMcTest" data-i18n="st.mc.test">Test connection</button>
+        <button id="stMcSave" class="primary" data-i18n="st.mc.save">Save &amp; connect</button>
+        <span class="hint st-msg" id="stMcMsg"></span>
+      </div>
+      <details class="st-more">
+        <summary data-i18n="st.mc.how">How to turn on RCON</summary>
+        <div class="hint" data-i18n="st.mc.howText">Add these lines to server.properties (in your server's folder), pick a long password, and restart the server. Use the same password here.</div>
+        <pre class="st-code" id="stProps">enable-rcon=true
+rcon.port=25575
+rcon.password=…</pre>
+        <button id="stPropsCopy" class="small" data-i18n="st.copy">Copy</button>
+      </details>
+    </section>
+
+    <section id="stPlayer">
+      <h2 data-i18n="st.pl.title">You in Minecraft</h2>
+      <label for="stPlayerName" data-i18n="st.pl.name">Your Minecraft name</label>
+      <div class="row" style="align-items:center">
+        <input id="stPlayerName" spellcheck="false">
+        <button id="stPlayerPick" style="flex:0 0 auto" data-i18n="st.pl.pick">Pick from players online</button>
+        <button id="stPlayerSave" class="primary" style="flex:0 0 auto" data-i18n="st.save">Save</button>
+      </div>
+      <div class="hint" data-i18n="st.pl.hint">Mobs, items and effects go to this player. @p means the player nearest to the server's spawn.</div>
+      <span class="hint st-msg" id="stPlayerMsg"></span>
+    </section>
+
+    <section id="stAdvanced">
+      <h2 data-i18n="st.adv.title">Advanced</h2>
+      <div class="row">
+        <div><label for="stCps" data-i18n="st.adv.cps">Commands per second</label><input id="stCps" type="number" min="1" max="200"></div>
+        <div><label for="stMaxRepeat" data-i18n="st.adv.maxRepeat">Most runs from one gift event</label><input id="stMaxRepeat" type="number" min="1" max="1000"></div>
+        <div><label for="stMaxQueue" data-i18n="st.adv.maxQueue">Most commands waiting</label><input id="stMaxQueue" type="number" min="10" max="100000"></div>
+      </div>
+      <div class="row">
+        <div style="flex:2.5"><label for="stJar" data-i18n="st.adv.jar">Minecraft game file for pictures (empty = find it)</label><input id="stJar" spellcheck="false" placeholder="C:/…/versions/1.21.11/1.21.11.jar"></div>
+        <div><label for="stDashPort" data-i18n="st.adv.port">Dashboard port</label><input id="stDashPort" type="number" min="1024" max="65535"></div>
+      </div>
+      <div class="buttons"><button id="stAdvSave" data-i18n="st.save">Save</button><span class="hint st-msg" id="stAdvMsg"></span></div>
+      <div class="hint" id="stFile"></div>
+    </section>
   </div>
 </main>
 
@@ -393,6 +512,7 @@ async function useLanguage(lang) {
   t = createT(lang);
   $('langSel').value = lang;
   applyStatic();
+  enhancePageSelects();
   await loadNames();
   rulesKey = '';
   refresh();
@@ -436,82 +556,174 @@ async function loadGifts() {
     gifts = r.gifts;
     giftSource = { source: r.source, savedAt: r.savedAt };
     fillList('giftList', gifts, (g) => t('coins.n', { n: g.diamonds }));
-    if ($('giftDlg').open) renderGiftPicker();
+    if ($('giftDlg').open) renderPicker();
   } catch { /* offline */ }
 }
 
-/* ═════════════ Gift picker ═════════════ */
+/* ═════════════ Grid picker (gifts, mobs, items, effects, sounds, players) ═════════════ */
 const GIFT_TIERS = { all: () => true, one: (d) => d <= 1, low: (d) => d > 1 && d < 100, mid: (d) => d >= 100 && d < 1000, high: (d) => d >= 1000 };
 const tierColor = (d) => (d <= 1 ? '#fe2c55' : d < 100 ? '#f08a24' : d < 1000 ? '#9b5cf6' : '#e0a400');
-const picker = { selected: [], single: false, onDone: null, tier: 'all' };
+const hueOf = (s) => { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) % 360; return `hsl(${x} 55% 45%)`; };
+const letterTile = (label, color, small) => h('span', { class: 'ph', style: `background:${color}${small ? ';width:18px;height:18px;font-size:11px' : ''}` }, String(label).trim().charAt(0).toUpperCase() || '?');
+
+/** An <img> that turns into a coloured letter if the picture can't be loaded. */
+function picOr(src, label, color, small) {
+  if (!src) return letterTile(label, color, small);
+  const img = h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer', class: 'pix' });
+  img.onerror = () => img.replaceWith(letterTile(label, color, small));
+  return img;
+}
 
 /** A gift's picture: saved copy, else TikTok's address (needs internet), else a coloured letter. */
 function giftPicture(name, small) {
   const g = typeof name === 'string' ? gifts.find((x) => x.name.toLowerCase() === name.toLowerCase()) : name;
   const label = typeof name === 'string' ? name : name.name;
-  const letter = () => h('span', { class: 'ph', style: `background:${tierColor(g?.diamonds ?? 1)}${small ? ';width:18px;height:18px;font-size:11px' : ''}` }, label.trim().charAt(0).toUpperCase() || '?');
   const src = g?.picture ? `/gift-image/${giftSlug(label)}` : g?.image;
-  if (!src) return small ? (g ? letter() : null) : letter();
-  const img = h('img', { src, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
-  img.onerror = () => img.replaceWith(letter());
-  return img;
+  if (!src && small && !g) return null;
+  return picOr(src, label, tierColor(g?.diamonds ?? 1), small);
 }
+/** Minecraft picture from the player's own game files (/tex/...), else a letter. */
+const mcPicture = (kind, id, small) => picOr(`/tex/${kind}/${String(id).replace(/^minecraft:/, '')}.png`, nameOf(kind, id), hueOf(id), small);
 
-function openGiftPicker({ selected = [], single = false, onDone }) {
-  Object.assign(picker, { selected: [...selected], single, onDone, tier: 'all' });
-  $('gpTitle').textContent = t(single ? 'gp.titleOne' : 'gp.title');
+// The open picker: { title, items: [{ id, label, sub, pic(), search }], filters: { key: [label, test] },
+//   sorts: { key: [label, compare] }, note, single, selected, custom (allow any typed id), onDone }
+let picker = null;
+
+function openPicker(opts) {
+  picker = { filters: null, sorts: null, note: '', custom: true, single: true, ...opts, selected: [...(opts.selected || [])], filter: 'all' };
+  $('gpTitle').textContent = picker.title;
   $('gpSearch').value = '';
-  $('gpDone').hidden = single;
-  renderGiftPicker();
+  $('gpSearch').placeholder = picker.searchPh || t('pk.search');
+  $('gpDone').hidden = picker.single;
+  renderPicker();
   $('giftDlg').showModal();
   $('gpSearch').focus();
 }
 
-function pickerChoose(name) {
-  if (picker.single) { $('giftDlg').close(); picker.onDone?.([name]); return; }
-  const i = picker.selected.findIndex((n) => n.toLowerCase() === name.toLowerCase());
-  if (i >= 0) picker.selected.splice(i, 1); else picker.selected.push(name);
-  renderGiftPicker();
+function pickerChoose(id) {
+  if (picker.single) { $('giftDlg').close(); picker.onDone?.([id]); return; }
+  const i = picker.selected.findIndex((n) => n.toLowerCase() === id.toLowerCase());
+  if (i >= 0) picker.selected.splice(i, 1); else picker.selected.push(id);
+  renderPicker();
 }
 
-function renderGiftPicker() {
+function renderPicker() {
+  if (!picker) return;
+  const items = typeof picker.items === 'function' ? picker.items() : picker.items;
   const q = $('gpSearch').value.trim().toLowerCase();
-  $('gpFilters').replaceChildren(...Object.keys(GIFT_TIERS).map((k) =>
-    h('button', { class: picker.tier === k ? 'on' : '', onclick: () => { picker.tier = k; renderGiftPicker(); } }, t(`gp.tier.${k}`))));
+  const filters = picker.filters;
+  $('gpFilters').replaceChildren(...(filters ? Object.entries(filters).map(([k, [label]]) =>
+    h('button', { class: picker.filter === k ? 'on' : '', onclick: () => { picker.filter = k; renderPicker(); } }, label)) : []));
   const sortSel = $('gpSort');
-  const sort = sortSel.value || 'coins';
-  sortSel.replaceChildren(...['coins', 'coinsDesc', 'name'].map((k) => new Option(t(`gp.sort.${k}`), k, false, k === sort)));
-  const src = giftSource.source;
-  $('gpSource').textContent = src === 'live' ? t('gp.src.live', { n: gifts.length })
-    : src === 'saved' ? t('gp.src.saved', { n: gifts.length, date: new Date(giftSource.savedAt).toLocaleDateString(t.lang === 'uk' ? 'uk-UA' : 'en-US') })
-      : t('gp.src.builtin');
-  let list = gifts.filter((g) => GIFT_TIERS[picker.tier](g.diamonds) && (!q || g.name.toLowerCase().includes(q)));
-  if (sort === 'coinsDesc') list = [...list].sort((a, b) => b.diamonds - a.diamonds || a.name.localeCompare(b.name));
-  else if (sort === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
-  const isSel = (n) => picker.selected.some((s) => s.toLowerCase() === n.toLowerCase());
-  const tiles = list.map((g) => h('button', {
-    class: `gp-tile${isSel(g.name) ? ' sel' : ''}`, title: `${g.name} · ${t('coins.n', { n: g.diamonds })}`, onclick: () => pickerChoose(g.name),
-  }, h('span', { class: 'pic' }, giftPicture(g)), h('span', { class: 'nm' }, g.name), h('span', { class: 'cn' }, `🪙 ${fmt(g.diamonds)}`)));
-  // Gift names differ by region: allow any name that isn't in the list.
+  sortSel.hidden = !picker.sorts;
+  let list = items.filter((it) => (!filters || filters[picker.filter][1](it)) && (!q || it.search.includes(q)));
+  if (picker.sorts) {
+    const sort = picker.sorts[sortSel.value] ? sortSel.value : Object.keys(picker.sorts)[0];
+    sortSel.replaceChildren(...Object.entries(picker.sorts).map(([k, [label]]) => new Option(label, k, false, k === sort)));
+    list = [...list].sort(picker.sorts[sort][1]);
+  }
+  $('gpSource').textContent = typeof picker.note === 'function' ? picker.note() : picker.note;
+  const isSel = (id) => picker.selected.some((s) => s.toLowerCase() === String(id).toLowerCase());
+  const tiles = list.map((it) => h('button', { class: `gp-tile${isSel(it.id) ? ' sel' : ''}`, title: it.title || it.label, onclick: () => pickerChoose(it.id) },
+    h('span', { class: 'pic' }, it.pic()), h('span', { class: 'nm' }, it.label), it.sub ? h('span', { class: it.subClass || 'sb' }, it.sub) : null));
+  // Anything not in the list can still be used (gift names differ by region; mods add mobs and items).
   const typed = $('gpSearch').value.trim();
-  const custom = typed && !gifts.some((g) => g.name.toLowerCase() === typed.toLowerCase())
+  const custom = picker.custom && typed && !items.some((it) => String(it.id).toLowerCase() === typed.toLowerCase())
     ? h('div', { class: 'gp-empty' }, list.length ? '' : t('gp.none'), ' ',
-      h('button', { onclick: () => { pickerChoose(typed); if (!picker.single) $('gpSearch').value = ''; renderGiftPicker(); } }, t('gp.useCustom', { name: typed })))
+      h('button', { onclick: () => { pickerChoose(typed); if (picker && !picker.single) { $('gpSearch').value = ''; renderPicker(); } } }, t('gp.useCustom', { name: typed })))
     : (!list.length ? h('div', { class: 'gp-empty' }, t('gp.none')) : null);
   $('gpGrid').replaceChildren(...tiles, ...(custom ? [custom] : []));
-  const extra = picker.selected.filter((n) => !gifts.some((g) => g.name.toLowerCase() === n.toLowerCase()));
+  const extra = picker.selected.filter((n) => !items.some((it) => String(it.id).toLowerCase() === n.toLowerCase()));
   $('gpCount').textContent = picker.single ? '' : t('gp.selected', { n: picker.selected.length }) + (extra.length ? ` (${extra.join(', ')})` : '');
 }
-$('gpSearch').addEventListener('input', renderGiftPicker);
+$('gpSearch').addEventListener('input', renderPicker);
 $('gpSearch').addEventListener('keydown', (e) => {
   if (e.key !== 'Enter') return;
   e.preventDefault();
-  const first = $('gpGrid').querySelector('.gp-tile');
-  if (first) first.click();
+  $('gpGrid').querySelector('.gp-tile')?.click();
 });
-$('gpSort').onchange = renderGiftPicker;
+$('gpSort').onchange = renderPicker;
 $('gpCancel').onclick = () => $('giftDlg').close();
-$('gpDone').onclick = () => { $('giftDlg').close(); picker.onDone?.([...picker.selected]); };
+$('gpDone').onclick = () => { $('giftDlg').close(); picker?.onDone?.([...picker.selected]); };
+
+/* The lists */
+function openGiftPicker({ selected = [], single = false, onDone }) {
+  openPicker({
+    title: t(single ? 'gp.titleOne' : 'gp.title'), single, selected, onDone, searchPh: t('gp.search'),
+    items: () => gifts.map((g) => ({ id: g.name, label: g.name, sub: `🪙 ${fmt(g.diamonds)}`, subClass: 'cn', diamonds: g.diamonds, title: `${g.name} · ${t('coins.n', { n: g.diamonds })}`, search: g.name.toLowerCase(), pic: () => giftPicture(g) })),
+    filters: Object.fromEntries(Object.entries(GIFT_TIERS).map(([k, test]) => [k, [t(`gp.tier.${k}`), (it) => test(it.diamonds)]])),
+    sorts: {
+      coins: [t('gp.sort.coins'), (a, b) => a.diamonds - b.diamonds || a.label.localeCompare(b.label)],
+      coinsDesc: [t('gp.sort.coinsDesc'), (a, b) => b.diamonds - a.diamonds || a.label.localeCompare(b.label)],
+      name: [t('gp.sort.name'), (a, b) => a.label.localeCompare(b.label)],
+    },
+    note: () => (giftSource.source === 'live' ? t('gp.src.live', { n: gifts.length })
+      : giftSource.source === 'saved' ? t('gp.src.saved', { n: gifts.length, date: new Date(giftSource.savedAt).toLocaleDateString(t.lang === 'uk' ? 'uk-UA' : 'en-US') })
+        : t('gp.src.builtin')),
+  });
+}
+
+const MC_LISTS = { mob: () => MOBS, item: () => ITEMS, effect: () => EFFECTS };
+function openMcPicker(kind, current, onPick) {
+  const ids = MC_LISTS[kind]();
+  openPicker({
+    title: t(`pk.title.${kind}`), selected: current ? [current] : [], onDone: ([id]) => onPick(id),
+    items: ids.map((id) => ({ id, label: nameOf(kind, id), sub: id, search: `${nameOf(kind, id)} ${id}`.toLowerCase(), pic: () => mcPicture(kind, id) })),
+    sorts: { list: [t('pk.sort.list'), () => 0], name: [t('gp.sort.name'), (a, b) => a.label.localeCompare(b.label, t.lang)] },
+    note: t('pk.note.custom'),
+  });
+}
+const SOUND_GROUPS = { all: () => true, entity: (s) => s.startsWith('entity.'), block: (s) => s.startsWith('block.'), ui: (s) => /^(ui|music|event)\./.test(s), other: (s) => !/^(entity|block|ui|music|event)\./.test(s) };
+function openSoundPicker(current, onPick) {
+  openPicker({
+    title: t('pk.title.sound'), selected: current ? [current] : [], onDone: ([id]) => onPick(id),
+    items: SOUNDS.map((id) => ({ id, label: id.split('.').slice(1).join(' ').replace(/_/g, ' ') || id, sub: id, search: id.toLowerCase(), pic: () => h('span', { class: 'ph', style: `background:${hueOf(id.split('.')[0])}` }, '🔊') })),
+    filters: Object.fromEntries(Object.entries(SOUND_GROUPS).map(([k, test]) => [k, [t(`pk.sound.${k}`), (it) => test(it.id)]])),
+    note: t('pk.note.sound'),
+  });
+}
+
+/** A field showing the chosen mob/item/effect/sound with its picture; click to open the grid. */
+function pickField(obj, key, kind, after) {
+  const show = () => {
+    const id = obj[key] || '';
+    btn.replaceChildren(
+      h('span', { class: 'pf-pic' }, kind === 'sound' ? h('span', { class: 'ph', style: 'width:28px;height:28px;font-size:14px;background:' + hueOf(id.split('.')[0]) }, '🔊') : mcPicture(kind, id || '?')),
+      h('span', { class: 'pf-text' }, h('b', {}, kind === 'sound' ? (id || '—') : nameOf(kind, id) || '—'), kind === 'sound' ? null : h('small', {}, id)),
+      h('span', { class: 'pf-more' }, '▾'));
+  };
+  const pick = (id) => { obj[key] = id; show(); after?.(); changed(); };
+  const btn = h('button', { type: 'button', class: 'pickfield', onclick: () => (kind === 'sound' ? openSoundPicker(obj[key], pick) : openMcPicker(kind, obj[key], pick)) });
+  show();
+  return btn;
+}
+
+/** Buttons instead of a dropdown, for short lists. icons: { value: '🎁' } shows tiles. */
+function segmented(options, value, onPick, { icons, swatches } = {}) {
+  const box = h('div', { class: `seg${icons ? ' tiles' : ''}${swatches ? ' swatches' : ''}` });
+  const draw = (cur) => box.replaceChildren(...Object.entries(options).map(([v, label]) => h('button', {
+    type: 'button', class: v === String(cur) ? 'on' : '', title: label,
+    style: swatches ? `--sw:${swatches[v] || '#888'}` : '',
+    onclick: () => { draw(v); onPick(v); },
+  }, swatches ? h('span', { class: 'sw' }) : null, icons ? h('span', { class: 'ic' }, icons[v] || '•') : null, h('span', { class: 'lb' }, label))));
+  draw(value);
+  return box;
+}
+
+/** Turns a page <select> into buttons that drive it (it stays the source of truth). */
+function enhanceSelect(sel, opts) {
+  sel.classList.add('hidden');
+  let box = sel.nextElementSibling?.classList.contains('seg') ? sel.nextElementSibling : null;
+  const options = Object.fromEntries([...sel.options].map((o) => [o.value, o.textContent]));
+  const next = segmented(options, sel.value, (v) => { sel.value = v; sel.dispatchEvent(new Event('change')); }, opts);
+  if (box) box.replaceWith(next); else sel.after(next);
+}
+const EVENT_ICONS = { gift: '🎁', like: '❤️', comment: '💬', follow: '➕', share: '↗️', subscribe: '⭐', join: '👋', connected: '🔌' };
+function enhancePageSelects() {
+  enhanceSelect($('simType'), { icons: EVENT_ICONS });
+  for (const id of ['pvCols', 'pvScale', 'pvBg', 'pvOpacity']) enhanceSelect($(id));
+}
+
 $('simPick').onclick = () => openGiftPicker({ single: true, onDone: ([name]) => { $('simGift').value = name; $('simDiamonds').value = ''; } });
 const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(name).toLowerCase())?.diamonds;
 
@@ -519,22 +731,131 @@ const giftCoins = (name) => gifts.find((g) => g.name.toLowerCase() === String(na
 let tab = 'live';
 function showTab(which) {
   tab = which;
-  for (const t of ['live', 'editor', 'preview']) {
+  for (const t of ['live', 'editor', 'preview', 'settings']) {
     $(t + 'View').classList.toggle('hidden', which !== t);
     $('tab' + t[0].toUpperCase() + t.slice(1)).classList.toggle('on', which === t);
   }
   if (which === 'editor') { loadGifts(); if (!loaded) loadRules(); }
   if (which === 'preview') renderPreview(true);
+  if (which === 'settings') loadSettings();
   history.replaceState(null, '', which === 'live' ? '#' : '#' + which);
 }
 $('tabLive').onclick = () => showTab('live');
 $('tabEditor').onclick = () => showTab('editor');
 $('tabPreview').onclick = () => showTab('preview');
+$('tabSettings').onclick = () => showTab('settings');
+
+/* ═════════════ Settings ═════════════ */
+let settings = null;
+let onlinePlayers = [];
+let lastState = null;
+const stMsg = (id, text, cls = '') => { const el = $(id); el.textContent = text || ''; el.className = `hint st-msg ${cls}`; };
+
+async function loadSettings() {
+  try { settings = await fetch('/api/settings').then((r) => r.json()); } catch { return; }
+  const v = settings.values;
+  $('stUser').value = v['tiktok.username'] ? '@' + v['tiktok.username'] : '';
+  $('stReconnect').value = v['tiktok.reconnectSeconds'];
+  $('stApiKey').value = '';
+  $('stApiKey').placeholder = settings.secretsSet['tiktok.apiKey'] ? t('st.secretSaved') : t('st.secretNone');
+  $('stStreak').replaceChildren(segmented({ live: t('st.tt.streak.live'), end: t('st.tt.streak.end') }, v['tiktok.streakMode'], (x) => { $('stStreak').dataset.value = x; }));
+  $('stStreak').dataset.value = v['tiktok.streakMode'];
+  $('stHost').value = v['rcon.host'];
+  $('stPort').value = v['rcon.port'];
+  $('stPass').value = '';
+  $('stPass').placeholder = settings.secretsSet['rcon.password'] ? t('st.secretSaved') : t('st.mc.passPh');
+  $('stPlayerName').value = v.player;
+  $('stCps').value = v['queue.commandsPerSecond'];
+  $('stMaxRepeat').value = v['queue.maxRepeat'];
+  $('stMaxQueue').value = v['queue.maxQueue'];
+  $('stJar').value = v['textures.jar'];
+  $('stDashPort').value = v['dashboard.port'];
+  const over = (settings.overridden || []).filter((k) => ['player', 'rcon', 'queue'].includes(k));
+  $('stFile').textContent = t('st.file', { file: settings.configFile }) + (over.length ? ' ' + t('st.overridden', { profile: profileName(settings.profile), list: over.join(', ') }) : '');
+  renderSettingsStatus();
+}
+
+/** Connection status lines in the Settings tab, from the regular status updates. */
+function renderSettingsStatus(s = lastState) {
+  if (!s) return;
+  const tt = s.tiktok;
+  const ttLine = s.setup?.tiktok ? [t('st.tt.notLinked'), ''] : tt.state === 'connected' ? [t('st.tt.connected', { user: tt.username }), 'ok']
+    : tt.state === 'offline mode' ? [t('st.tt.linked', { user: tt.username }) + ' · ' + t('tt.offline'), 'warn'] : [t('st.tt.linked', { user: tt.username }) + ' · ' + (t.has(`tt.${tt.state}`) ? t(`tt.${tt.state}`) : tt.state), 'warn'];
+  $('stTtStatus').replaceChildren(...[h('span', { class: `dot ${ttLine[1]}` }), ttLine[0], tt.error && tt.state !== 'connected' ? h('small', { class: 'hint', style: 'margin:0;font-weight:400' }, tt.error) : null].filter(Boolean));
+  $('stTtLinks').replaceChildren(...(tt.username ? [
+    h('a', { href: `https://www.tiktok.com/@${encodeURIComponent(tt.username)}`, target: '_blank', rel: 'noopener noreferrer' }, t('st.tt.open', { user: tt.username })),
+    h('button', { class: 'small', onclick: () => post('/api/reconnect') }, t('st.tt.reconnectNow')),
+  ] : []));
+  const mcLine = s.setup?.rcon ? [t('st.mc.notSet'), ''] : s.rcon.connected ? [t('st.mc.connected', { addr: `${s.rcon.host}:${s.rcon.port}` }), 'ok'] : [t('mc.disconnected'), 'err'];
+  $('stMcStatus').replaceChildren(...[h('span', { class: `dot ${mcLine[1]}` }), mcLine[0], !s.rcon.connected && s.rcon.error ? h('small', { class: 'hint', style: 'margin:0;font-weight:400' }, s.rcon.error) : null].filter(Boolean));
+  $('setupBanner').classList.toggle('hidden', !(s.setup?.tiktok || s.setup?.rcon || s.setup?.player));
+  $('setupPl').hidden = !s.setup?.player;
+  $('setupTt').hidden = !s.setup?.tiktok;
+  $('setupMc').hidden = !s.setup?.rcon;
+}
+
+async function saveSettings(values, msgId) {
+  stMsg(msgId, t('st.saving'));
+  const r = await post('/api/settings', { values });
+  if (r.error || r.ok === false) { stMsg(msgId, r.error, 'bad'); return false; }
+  stMsg(msgId, r.changed?.length ? (r.restart ? t('st.savedRestart') : t('st.saved')) : t('st.noChanges'), 'ok');
+  await loadSettings();
+  refresh();
+  return true;
+}
+const num = (id) => $(id).value === '' ? undefined : Number($(id).value);
+const withoutEmpty = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined));
+
+$('stLink').onclick = async () => {
+  const user = $('stUser').value.trim();
+  if (!user) { stMsg('stTtMsg', t('settings.badUsernameShort'), 'bad'); $('stUser').focus(); return; }
+  $('stTikTok').querySelector('details').open = true;
+  await saveSettings({ 'tiktok.username': user }, 'stTtMsg');
+};
+$('stUser').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('stLink').click(); });
+$('stTtSave').onclick = () => saveSettings(withoutEmpty({ 'tiktok.username': $('stUser').value.trim() || undefined, 'tiktok.streakMode': $('stStreak').dataset.value, 'tiktok.reconnectSeconds': num('stReconnect'), 'tiktok.apiKey': $('stApiKey').value }), 'stTtMsg');
+
+const rconForm = () => ({ host: $('stHost').value.trim(), port: num('stPort'), password: $('stPass').value });
+$('stMcTest').onclick = async () => {
+  stMsg('stMcMsg', t('st.mc.testing'));
+  $('stMcTest').disabled = true;
+  const r = await post('/api/settings/test-rcon', rconForm());
+  $('stMcTest').disabled = false;
+  if (!r.ok) { stMsg('stMcMsg', '✗ ' + (r.error || '?'), 'bad'); return; }
+  onlinePlayers = r.players || [];
+  stMsg('stMcMsg', '✓ ' + (onlinePlayers.length ? t('st.mc.okPlayers', { list: onlinePlayers.join(', ') }) : t('st.mc.okNoPlayers')), 'ok');
+};
+$('stMcSave').onclick = () => { const f = rconForm(); saveSettings(withoutEmpty({ 'rcon.host': f.host, 'rcon.port': f.port, 'rcon.password': f.password }), 'stMcMsg'); };
+$('stPropsCopy').onclick = () => navigator.clipboard?.writeText($('stProps').textContent).catch(() => {});
+
+$('stPlayerSave').onclick = () => saveSettings({ player: $('stPlayerName').value.trim() }, 'stPlayerMsg');
+$('stPlayerPick').onclick = async () => {
+  if (!onlinePlayers.length) {
+    stMsg('stPlayerMsg', t('st.mc.testing'));
+    const r = await post('/api/settings/test-rcon', {});
+    onlinePlayers = r.ok ? r.players : [];
+    stMsg('stPlayerMsg', r.ok ? '' : '✗ ' + r.error, r.ok ? '' : 'bad');
+    if (!r.ok) return;
+  }
+  openPicker({
+    title: t('st.pl.pickTitle'), selected: [$('stPlayerName').value], custom: true,
+    items: ['@p', ...onlinePlayers].map((n) => ({ id: n, label: n === '@p' ? t('st.pl.nearest') : n, sub: n === '@p' ? '@p' : '', search: n.toLowerCase(),
+      pic: () => (n === '@p' ? h('span', { class: 'ph big' }, '🎯') : letterTile(n, hueOf(n))) })),
+    note: onlinePlayers.length ? t('st.pl.pickNote') : t('st.mc.okNoPlayers'),
+    onDone: ([n]) => { $('stPlayerName').value = n; saveSettings({ player: n }, 'stPlayerMsg'); },
+  });
+};
+$('stAdvSave').onclick = () => saveSettings(withoutEmpty({ 'queue.commandsPerSecond': num('stCps'), 'queue.maxRepeat': num('stMaxRepeat'), 'queue.maxQueue': num('stMaxQueue'), 'textures.jar': $('stJar').value, 'dashboard.port': num('stDashPort') }), 'stAdvMsg');
+$('setupTt').onclick = () => { showTab('settings'); setTimeout(() => $('stUser').focus(), 50); };
+$('setupMc').onclick = () => { showTab('settings'); setTimeout(() => $('stPass').focus(), 50); };
+$('setupPl').onclick = () => { showTab('settings'); setTimeout(() => { $('stPlayerName').select(); $('stPlayerName').focus(); }, 50); };
 $('toEditor').onclick = (e) => { e.preventDefault(); showTab('editor'); };
 
 /* ═════════════ Live ═════════════ */
 let paused = false;
 function renderState(s) {
+  lastState = s;
+  renderSettingsStatus(s);
   const tt = s.tiktok;
   $('ttDot').className = 'dot ' + (tt.state === 'connected' ? 'ok' : tt.state === 'connecting' || tt.state === 'offline mode' ? 'warn' : 'err');
   $('ttText').textContent = tt.state === 'connected' ? t('tt.connected', { user: tt.username })
@@ -803,11 +1124,16 @@ function textInput(obj, key, attrs = {}, after) {
 function checkbox(obj, key, text, after) {
   return h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: obj[key], onchange: (e) => { obj[key] = e.target.checked; after?.(); changed(); } }), text);
 }
-function selectInput(obj, key, options, after) {
-  const el = h('select', { onchange: (e) => { obj[key] = e.target.value; after?.(); changed(); } },
-    Object.entries(options).map(([v, label]) => h('option', { value: v }, label)));
-  el.value = obj[key];
-  return el;
+const MC_COLORS = { white: '#ffffff', yellow: '#ffff55', gold: '#ffaa00', red: '#ff5555', dark_red: '#aa0000', green: '#55ff55', dark_green: '#00aa00', aqua: '#55ffff', dark_aqua: '#00aaaa', blue: '#5555ff', dark_blue: '#0000aa', light_purple: '#ff55ff', dark_purple: '#aa00aa', gray: '#aaaaaa', dark_gray: '#555555', black: '#000000' };
+const OPTION_ICONS = {
+  style: { chat: '💬', title: '🔠', subtitle: '🔡', actionbar: '▬' },
+  weather: { clear: '☀️', rain: '🌧️', thunder: '⛈️' },
+  time: { day: '🌅', noon: '☀️', night: '🌙', midnight: '🌑' },
+};
+/** A choice between a few options, shown as buttons (colours as swatches). */
+function selectInput(obj, key, options, after, kind = key) {
+  return segmented(options, obj[key], (v) => { obj[key] = v; after?.(); changed(); },
+    kind === 'color' ? { swatches: MC_COLORS } : OPTION_ICONS[kind] ? { icons: OPTION_ICONS[kind] } : {});
 }
 
 function placeholderChips(on) {
@@ -848,7 +1174,7 @@ function renderEditor() {
 
   // ── WHEN
   const when = h('section', {}, h('h2', {}, t('ed.whenTitle')));
-  when.append(h('div', { class: 'sentence' }, t('ed.when'), selectInput(m, 'on', events(), rerender)));
+  when.append(segmented(events(), m.on, (v) => { m.on = v; changed(); rerender(); }, { icons: EVENT_ICONS }));
 
   if (m.on === 'gift') {
     const giftIn = h('input', { list: 'giftList', placeholder: t('ed.giftPh') });
@@ -894,7 +1220,7 @@ function renderEditor() {
   if (!m.actions.length) then.append(h('div', { class: 'hint', style: 'margin:0 0 10px' }, t('ed.noActions')));
   then.append(h('label', {}, t('ed.addAction')),
     h('div', { class: 'addrow' }, Object.keys(ACTION_TYPES).map((type) =>
-      h('button', { class: 'small', onclick: () => { m.actions.push(defaultAction(type, t)); changed(); rerender(); } }, '+ ' + actionLabel(type)))),
+      h('button', { class: 'small', onclick: () => { m.actions.push(defaultAction(type, t)); changed(); rerender(); } }, `${ACTION_ICONS[type] || '+'} ${actionLabel(type)}`))),
     placeholderChips(m.on));
   box.append(then);
 
@@ -913,6 +1239,15 @@ function renderEditor() {
       h('span', { class: 'hint', id: 'testMsg', style: 'margin:0' }, t('ed.testHint')))));
 }
 
+const PICK_KINDS = { mobs: 'mob', items: 'item', effects: 'effect', sounds: 'sound' };
+const ACTION_ICONS = { spawn: '🧟', give: '💎', effect: '🧪', tnt: '🧨', lightning: '⚡', message: '💬', sound: '🔊', weather: '🌦️', time: '🕒', wait: '⏳', command: '⌨️' };
+function openActionPicker(current, onPick) {
+  openPicker({
+    title: t('pk.title.action'), selected: [current], custom: false, onDone: ([type]) => onPick(type),
+    items: Object.keys(ACTION_TYPES).map((type) => ({ id: type, label: actionLabel(type), search: `${actionLabel(type)} ${type}`.toLowerCase(), pic: () => h('span', { class: 'ph big' }, ACTION_ICONS[type] || '•') })),
+  });
+}
+
 function actionCard(m, a, i, rerender) {
   const def = ACTION_TYPES[a.type];
   const preview = h('div', { class: 'preview' });
@@ -923,9 +1258,8 @@ function actionCard(m, a, i, rerender) {
       preview.textContent = typeof out === 'object' && !Array.isArray(out) ? t('ed.wait', { n: out.wait }) : [out].flat().map((c) => '/' + c).join('\n');
     } catch (e) { preview.className = 'preview bad'; preview.textContent = e.code && t.has(e.code) ? t(e.code, e.vars) : e.message; }
   };
-  const typeSel = h('select', { onchange: (e) => { m.actions[i] = { ...defaultAction(e.target.value, t) }; changed(); rerender(); } },
-    Object.keys(ACTION_TYPES).map((type) => h('option', { value: type }, actionLabel(type))));
-  typeSel.value = a.type;
+  const typeSel = h('button', { type: 'button', class: 'typebtn', title: t('pk.title.action'), onclick: () => openActionPicker(a.type, (type) => { if (type !== a.type) { m.actions[i] = { ...defaultAction(type, t) }; changed(); rerender(); } }) },
+    h('span', { class: 'ic' }, ACTION_ICONS[a.type] || '•'), actionLabel(a.type), h('span', { class: 'pf-more' }, '▾'));
 
   const fields = h('div', { class: 'fields' });
   for (const f of def.fields) {
@@ -933,14 +1267,16 @@ function actionCard(m, a, i, rerender) {
     let input;
     if (a[f.key] === undefined) a[f.key] = f.default;
     if (f.type === 'number') input = numInput(a, f.key, { min: f.min, max: f.max, step: f.step }, updatePreview);
-    else if (f.type === 'select') input = selectInput(a, f.key, optionsOf(f), () => { updatePreview(); if (def.fields.some((x) => x.showIf)) rerender(); });
+    else if (f.type === 'select') input = selectInput(a, f.key, optionsOf(f), () => { updatePreview(); if (def.fields.some((x) => x.showIf)) rerender(); }, f.key);
     else if (f.type === 'bool') { fields.append(h('div', {}, checkbox(a, f.key, fieldLabel(a.type, f), updatePreview))); continue; }
     else if (f.type === 'textarea') {
       input = h('textarea', { rows: 3, oninput: (e) => { a[f.key] = e.target.value; updatePreview(); changed(); } });
       input.value = a[f.key] ?? '';
       input.addEventListener('focus', () => { lastFocused = { el: input, obj: a, key: f.key, after: updatePreview }; });
-    } else input = textInput(a, f.key, { list: f.list, placeholder: f.placeholder && t.has(`act.${a.type}.${f.key}.ph`) ? t(`act.${a.type}.${f.key}.ph`) : f.placeholder }, updatePreview);
-    fields.append(h('div', { class: f.type === 'textarea' || (f.type === 'text' && !f.list && a.type === 'message') ? 'wide' : '' }, h('label', {}, fieldLabel(a.type, f)), input));
+    } else if (f.list && PICK_KINDS[f.list]) input = pickField(a, f.key, PICK_KINDS[f.list], updatePreview);
+    else input = textInput(a, f.key, { list: f.list, placeholder: f.placeholder && t.has(`act.${a.type}.${f.key}.ph`) ? t(`act.${a.type}.${f.key}.ph`) : f.placeholder }, updatePreview);
+    const wide = f.type === 'textarea' || (f.type === 'text' && !f.list && a.type === 'message') || (f.type === 'select' && Object.keys(optionsOf(f)).length > 3);
+    fields.append(h('div', { class: wide ? 'wide' : '' }, h('label', {}, fieldLabel(a.type, f)), input));
   }
   updatePreview();
   return h('div', { class: 'action' },
@@ -1236,13 +1572,17 @@ es.addEventListener('language', (ev) => useLanguage(JSON.parse(ev.data).language
 es.addEventListener('gifts', () => loadGifts());
 
 // Start in the bridge's language (config.yml "language", or the computer's language).
+let firstState = null;
 try {
-  const st = await fetch('/api/state').then((r) => r.json());
-  await useLanguage(st.language === 'uk' ? 'uk' : 'en');
+  firstState = await fetch('/api/state').then((r) => r.json());
+  await useLanguage(firstState.language === 'uk' ? 'uk' : 'en');
 } catch { await useLanguage('en'); }
 setInterval(refresh, 2000);
 if (location.hash === '#editor') showTab('editor');
 if (location.hash === '#preview') showTab('preview');
+if (location.hash === '#settings') showTab('settings');
+// First start: go straight to the Settings tab until TikTok and Minecraft are set up.
+if (!location.hash && firstState?.setup && (firstState.setup.tiktok || firstState.setup.rcon)) showTab('settings');
 </script>
 </body>
 </html>

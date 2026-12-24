@@ -22,6 +22,7 @@ import { normalizeLanguage, LANGUAGES } from '../public/i18n.js';
 import { Textures } from './textures.js';
 import { GiftImages, giftSlug } from './giftimages.js';
 import { GiftCatalog, mergeGifts } from './giftcatalog.js';
+import { settingsView, applySettings, parsePlayerList } from './settings.js';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = (() => { try { return JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version; } catch { return '?'; } })();
@@ -249,6 +250,8 @@ function state() {
     rules: config.rules.map((r, index) => ({ index, name: r.name, on: r.on, enabled: r.enabled, summary: summarize(r) })),
     configFile: args.config,
     version: VERSION,
+    // Shown as a setup guide in the dashboard until the basics are filled in.
+    setup: { tiktok: !config.tiktok.username, rcon: !config.rcon.password, player: config.player === 'YourMinecraftName' },
     profile: config.profile,
     profileFile: config.profileFile,
     language: getLanguage(),
@@ -377,6 +380,49 @@ function setConfigKey(key, value) {
   writeOwnFile(args.config, doc.toString({ lineWidth: 0 }));
 }
 
+/* ── Settings tab ── */
+function getSettings() {
+  const base = normalizeConfig(YAML.parse(fs.readFileSync(args.config, 'utf8')) || {});
+  const view = settingsView(base);
+  // A profile can override some shared settings; say so in the Settings tab.
+  const overridden = config.profileOverrides || [];
+  return { ...view, configFile: args.config, profile: config.profile, overridden, offline: args.offline };
+}
+
+function saveSettings(patch) {
+  const { text, changed, restart } = applySettings(fs.readFileSync(args.config, 'utf8'), patch);
+  if (!changed.length) return { ok: true, changed };
+  fs.copyFileSync(args.config, `${args.config}.bak`);
+  writeOwnFile(args.config, text);
+  engine.log('info', tr('settings.saved', { list: changed.join(', ') }));
+  const res = reload();
+  if (!res.ok) return res;
+  if (changed.includes('tiktok.username') && !args.offline) app.reconnectTikTok();
+  return { ok: true, changed, restart };
+}
+
+/** Tries RCON settings without saving them: log in, run "list", report players online. */
+async function testRcon({ host, port, password }) {
+  const saved = normalizeConfig(YAML.parse(fs.readFileSync(args.config, 'utf8')) || {}).rcon;
+  const opts = { host: String(host || saved.host).trim(), port: Number(port || saved.port), password: password || saved.password };
+  if (!opts.password) return { ok: false, error: tr('rcon.noPassword') };
+  const probe = new RconClient({ ...config.rcon, ...opts });
+  try {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error(tr('rcon.timeout'))), 7000);
+      probe.once('connected', () => { clearTimeout(timer); resolve(); });
+      probe.once('error', (err) => { clearTimeout(timer); reject(err); });
+      probe.start();
+    });
+    const reply = await probe.command('list');
+    return { ok: true, reply, players: parsePlayerList(reply) };
+  } catch (err) {
+    return { ok: false, error: probe.lastError || err.message };
+  } finally {
+    probe.stop();
+  }
+}
+
 function findProfile(name) {
   const p = listProfiles(args.config).find((x) => x.name.toLowerCase() === String(name ?? '').trim().toLowerCase());
   if (!p) throw new Error(tr('profile.noSuch', { name }));
@@ -462,6 +508,7 @@ function reload() {
     engine.setConfig(next);
     rcon.configure(next.rcon);
     if (!args.offline) tiktok.configure(next.tiktok);
+    textures.setJar(next.textures?.jar || '');
     for (const w of next.warnings) engine.log('warn', w);
     watchConfigFiles();
     engine.log('info', tr('profile.loaded', { name: shownProfile(next.profile), n: next.rules.length }));
@@ -524,6 +571,9 @@ const app = {
   profiles,
   setLanguage: setUiLanguage,
   languages: () => LANGUAGES,
+  getSettings,
+  saveSettings,
+  testRcon,
   language: () => getLanguage(),
   previewData,
   textures,

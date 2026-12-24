@@ -207,6 +207,16 @@ export class Textures {
     this.lastError = null;
   }
 
+  /** Uses another game file (Settings tab); empty = find one automatically. */
+  setJar(jar) {
+    if ((jar || '') === this.explicitJar) return;
+    this.explicitJar = jar || '';
+    this.zip = null;
+    this.info = null;
+    this.cache.clear();
+    this.namesCache.clear();
+  }
+
   /** Opens the best jar that actually contains textures. Cheap to call again. */
   open() {
     if (this.zip) return true;

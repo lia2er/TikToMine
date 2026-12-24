@@ -199,6 +199,7 @@ export function loadConfig(path, opts = {}) {
   const warnings = [];
   let name = opts.profile ?? base.profile ?? DEFAULT_PROFILE;
   let merged = base;
+  const overrides = [];
   if (!isDefaultProfile(name)) {
     let file;
     try {
@@ -215,6 +216,7 @@ export function loadConfig(path, opts = {}) {
       merged = { ...base };
       for (const key of PROFILE_OVERRIDABLE) {
         if (prof[key] === undefined) continue;
+        if (key !== 'rules') overrides.push(key === 'minecraft' ? 'rcon' : key);
         merged[key] = key === 'rules' || typeof prof[key] !== 'object' || prof[key] === null
           ? prof[key]
           : { ...(base[key] || {}), ...prof[key] };
@@ -229,5 +231,6 @@ export function loadConfig(path, opts = {}) {
   cfg.profile = name;
   cfg.profileFile = isDefaultProfile(name) ? path : profileFile(path, name);
   cfg.warnings = warnings;
+  cfg.profileOverrides = overrides;
   return cfg;
 }
