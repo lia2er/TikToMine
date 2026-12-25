@@ -7,7 +7,7 @@ Minecraft commands. It's a free, open alternative to TikFinity + ServerTap.
 
 ```
 TikTok LIVE ──► tiktok-mc-bridge ──RCON──► your Minecraft server
-                (rules in config.yml)
+                (set up in the dashboard)
 ```
 
 **Why it works on the newest Minecraft versions:** it doesn't need a server plugin.
@@ -77,8 +77,9 @@ file's properties first). Node.js is included; nothing else to install.
 
 - It creates `config.yml` (and `tiktok-mc-bridge.log`) **in the same folder as the AppImage**.
   If that folder isn't writable it uses `~/.config/tiktok-mc-bridge/` instead.
-- On first run it keeps running and opens the dashboard. Edit `config.yml`, save, and it
-  picks up the changes. No restart needed.
+- On first run it keeps running and opens the dashboard on its **Settings** tab, where you link
+  your TikTok account and connect your Minecraft server (see [Settings tab](#settings-tab)).
+  No restart needed.
 - Only one copy runs at a time: starting a new one closes the copy that's already running
   (for example an older version), so the dashboard always shows the one you just started.
 - Started without a terminal, it opens the dashboard in your browser; stop it with the
@@ -104,19 +105,9 @@ Download/copy this folder, then:
 - **macOS / Linux:** run `./start.sh`
 - or from a terminal: `npm install`, then `npm start`
 
-The first run creates `config.yml` and exits. Open it and set:
-
-```yaml
-tiktok:
-  username: "your_tiktok_name"   # without @
-rcon:
-  host: 127.0.0.1
-  port: 25575
-  password: "the password from server.properties"
-player: "YourMinecraftName"
-```
-
-Run it again. Open the dashboard at **<http://127.0.0.1:8787>**.
+The first run creates `config.yml` and opens the dashboard at **<http://127.0.0.1:8787>** on its
+**Settings** tab. Link your TikTok account, enter the RCON password and your Minecraft name there
+(see [Settings tab](#settings-tab)). You can also edit `config.yml` by hand; it reloads when saved.
 
 ### 4. Test before going live
 
@@ -129,6 +120,28 @@ button in the dashboard and watch the commands run in-game.
 
 When you go live, start it normally (`start.bat` / `npm start`). If you're not live yet it waits
 and retries every 30 seconds.
+
+## Settings tab
+
+Everything you'd otherwise type into `config.yml`, with buttons. Until the basics are filled in,
+the dashboard opens here and shows a **Finish setting up** bar.
+
+- **TikTok account**: type your @name or paste your profile link and click **Link account**. No
+  password or login: the bridge only reads your public LIVE, so it connects once you go live.
+  **More options**: gift streak mode, how often to retry when you're not live, and an optional
+  Euler Stream key.
+- **Minecraft server**: address, RCON port and password. **Test connection** tries them *without
+  saving* and shows who's online; **Save & connect** uses them right away. "How to turn on RCON"
+  shows the `server.properties` lines to copy.
+- **You in Minecraft**: your player name, or **Pick from players online** (or "nearest player",
+  `@p`).
+- **Advanced**: commands per second, the most runs from one gift event, the most commands waiting,
+  the Minecraft game file for pictures, and the dashboard port (that one needs a restart).
+
+Passwords and keys are never shown again or sent to the browser: the field says "saved (type to
+change)", and leaving it empty keeps the saved one. Saving changes only those values in
+`config.yml`, keeping its comments and layout; the previous file is kept as `config.yml.bak`. If
+the current profile has its own `player`, `rcon` or `queue`, the tab says so.
 
 ## Rule editor
 
@@ -146,7 +159,10 @@ Open the dashboard (<http://127.0.0.1:8787>) and click **Rule editor**.
    - *Likes*: "run once every **N** likes".
    - *Comment*: e.g. starts with the word `!tnt`.
    - Follow, share, subscribe, join, or "the bridge connects".
-3. **Then do**: add actions from the menu. Each one shows the exact Minecraft command(s) it will
+3. **Then do**: add actions from the menu. Mobs, items, effects and sounds are chosen from a
+   **grid with pictures** (from your Minecraft game files) and their names in your language; search
+   by name or id, or type any id, e.g. one from a mod. Short choices (title style, weather, time,
+   colour) are buttons. Each action shows the exact Minecraft command(s) it will
    send. Click a placeholder chip (`{nickname}`, `{giftName}`, `{count}`…) to insert it into the
    last text box you clicked.
 4. **Limits & options**: repeat, cooldowns, once per viewer, "pick ONE action at random"
@@ -319,7 +335,7 @@ error message next to it.
 
 ## Dashboard
 
-<http://127.0.0.1:8787>: the profile menu, the Rule editor and Preview tabs, connection status, stream stats, live log of TikTok events and every
+<http://127.0.0.1:8787>: the profile menu, the Rule editor, Preview and Settings tabs, connection status, stream stats, live log of TikTok events and every
 command with the server's reply, the event simulator, a command console, per-rule Test buttons,
 and Pause / Clear queue / Reload config.
 

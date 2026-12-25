@@ -7,6 +7,26 @@ Linux AppImage attached.
 
 Українською: [нижче](#українською).
 
+## 1.3.0 — 2026-12-24
+
+### Added
+- **Settings tab**: link your TikTok account (type your @name or paste your profile link),
+  connect your Minecraft server with **Test connection** (tries the settings without saving and
+  shows who's online), pick your Minecraft name from the players online, and change the streak
+  mode, retry time, Euler Stream key, queue limits, game file for pictures and dashboard port.
+  Passwords and keys are never sent back to the browser. Saving changes only those values in
+  `config.yml`, keeping its comments and layout.
+- Until TikTok, the server and your Minecraft name are set up, the dashboard opens on Settings
+  with a **Finish setting up** bar.
+- **Grid pickers with pictures** for mobs, items and effects (from your Minecraft game files),
+  sounds (by group) and action types; any id from a mod can still be typed.
+- Buttons instead of dropdown lists for short choices: the event in **When**, title style,
+  weather, time of day, colour swatches, and the simulator's and preview's options.
+
+### Changed
+- First-run and "no RCON password" messages point to the Settings tab instead of `config.yml`.
+- Changing the game file for pictures applies without a restart.
+
 ## 1.2.0 — 2026-12-22
 
 ### Added
@@ -51,6 +71,18 @@ please use 1.1.0 or newer.
 Версії йдуть за [семантичним версіонуванням](https://semver.org/lang/uk/): **MAJOR** — зміни,
 після яких треба правити налаштування, **MINOR** — нові можливості, **PATCH** — виправлення.
 Кожна версія — це git-тег `vX.Y.Z` і GitHub Release з AppImage для Linux.
+
+### 1.3.0 — 2026-12-24
+
+**Вкладка «Налаштування»**: прив’язка акаунта TikTok (@нік або посилання на профіль), під’єднання
+сервера Minecraft із кнопкою **Перевірити з’єднання** (пробує без збереження й показує, хто
+онлайн), вибір свого ніку з гравців онлайн, а також режим серій, час повторних спроб, ключ Euler
+Stream, обмеження черги, файл гри для картинок і порт панелі. Паролі й ключі не надсилаються назад
+у браузер, а збереження змінює лише ці значення в `config.yml`, зберігаючи коментарі. Поки основне
+не налаштовано, панель відкривається на цій вкладці зі смугою **Завершіть налаштування**.
+**Сітки з картинками** для мобів, предметів, ефектів, звуків і типів дій (id із мода теж можна
+ввести) та кнопки замість випадних списків для коротких варіантів (подія, вигляд титру, погода,
+час, кольори). Повідомлення першого запуску тепер ведуть на вкладку «Налаштування».
 
 ### 1.2.0 — 2026-12-22
 
